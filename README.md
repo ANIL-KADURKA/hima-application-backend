@@ -67,6 +67,21 @@ activity.
 Configure optional Google/Firebase, Agora, and Daily credentials directly in
 the Render Dashboard; never commit them to the repository.
 
+## Supabase GitHub integration
+
+The Supabase CLI configuration lives in the root `supabase/` directory. In the
+Supabase Dashboard, open **Project Settings → Integrations → GitHub
+Integration**, authorize GitHub, select this repository, and set **Working
+directory** to `.`. Enable the integration and, if desired, automatic
+branching. Leave production deployment disabled unless you explicitly want
+Supabase to deploy migrations to the production project.
+
+Supabase branching applies SQL migrations from `supabase/migrations/`;
+it does not run the Django migrations under `src/apps/*/migrations/`. Add
+equivalent Supabase SQL migrations before relying on Supabase preview branches
+to create the application's schema. Keep database connection strings and
+other credentials out of Git.
+
 ## Inspecting PostgreSQL with pgweb
 
 pgweb provides a browser-based interface for inspecting and querying the
