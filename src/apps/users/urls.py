@@ -1,6 +1,21 @@
 from django.urls import path
 
+from apps.users.views.social_view import (
+    ClientsView,
+    CreatorsView,
+    FollowActionView,
+    FollowersView,
+    FollowingView,
+    FriendRequestCancelView,
+    FriendRequestRejectView,
+    FriendRequestResponseView,
+    FriendRequestsView,
+    FriendsView,
+    InterestCategoriesView,
+    PublicUserProfileView,
+)
 from apps.users.views.users_view import (
+    UserOnboardingView,
     UserPreferencesView,
     UserProfileView,
     UserSelfView,
@@ -8,6 +23,43 @@ from apps.users.views.users_view import (
 
 urlpatterns = [
     path("me/", UserSelfView.as_view(), name="user-self"),
+    path("me/onboarding/", UserOnboardingView.as_view(), name="user-onboarding"),
     path("me/profile/", UserProfileView.as_view(), name="user-profile"),
     path("me/preferences/", UserPreferencesView.as_view(), name="user-preferences"),
+    path("creators/", CreatorsView.as_view(), name="user-creators"),
+    path("clients/", ClientsView.as_view(), name="user-clients"),
+    path(
+        "interest-categories/",
+        InterestCategoriesView.as_view(),
+        name="interest-categories",
+    ),
+    path(
+        "<uuid:user_id>/profile/",
+        PublicUserProfileView.as_view(),
+        name="public-user-profile",
+    ),
+    path("me/followers/", FollowersView.as_view(), name="user-followers"),
+    path("me/following/", FollowingView.as_view(), name="user-following"),
+    path("friends/", FriendsView.as_view(), name="user-friends"),
+    path(
+        "<uuid:user_id>/follow/",
+        FollowActionView.as_view(),
+        name="user-follow-action",
+    ),
+    path("friend-requests/", FriendRequestsView.as_view(), name="friend-requests"),
+    path(
+        "friend-requests/<uuid:request_id>/accept/",
+        FriendRequestResponseView.as_view(),
+        name="friend-request-accept",
+    ),
+    path(
+        "friend-requests/<uuid:request_id>/reject/",
+        FriendRequestRejectView.as_view(),
+        name="friend-request-reject",
+    ),
+    path(
+        "friend-requests/<uuid:request_id>/cancel/",
+        FriendRequestCancelView.as_view(),
+        name="friend-request-cancel",
+    ),
 ]

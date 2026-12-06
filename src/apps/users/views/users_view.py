@@ -1,5 +1,6 @@
+from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -8,10 +9,13 @@ from rest_framework.views import APIView
 from apps.authentication.authentication import SessionTokenAuthentication
 from apps.core.serializers import ErrorResponseSerializer
 from apps.users.daos.impl.django_users_dao import DjangoUsersDAO
-from apps.users.models import User
+from apps.users.models import Role, SystemRoleCode, User, UserProfile, UserRole
 from apps.users.serializers.preferences_serializer import UserPreferencesSerializer
 from apps.users.serializers.profile_serializer import UserProfileSerializer
-from apps.users.serializers.user_serializer import UserSelfSerializer
+from apps.users.serializers.user_serializer import (
+    CompleteOnboardingSerializer,
+    UserSelfSerializer,
+)
 from apps.users.services.impl.users_service_impl import UsersServiceImpl
 
 
@@ -76,6 +80,66 @@ class UserSelfView(APIView):
         serializer = UserSelfSerializer(user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         return Response(UserSelfSerializer(serializer.save()).data)
+
+
+class UserOnboardingView(APIView):
+    authentication_classes = [SessionTokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary="Complete account onboarding",
+        description=(
+            "Save the user's gender and selected role. Male users must select "
+            "CLIENT; female users may select CLIENT or CREATOR."
+        ),
+        request=CompleteOnboardingSerializer,
+        responses={
+            200: UserSelfSerializer,
+            400: OpenApiResponse(
+                response=ErrorResponseSerializer,
+                description="The gender and role combination is invalid.",
+            ),
+            401: OpenApiResponse(
+                response=ErrorResponseSerializer,
+                description="The access token is missing, invalid, or expired.",
+            ),
+        },
+        tags=["users"],
+    )
+    @transaction.atomic
+    def post(self, request: Request) -> Response:
+        serializer = CompleteOnboardingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.select_for_update().get(pk=_authenticated_user(request).pk)
+        role_code = serializer.validated_data["role"]
+        role = Role.objects.filter(code=role_code, is_active=True).first()
+        if role is None:
+            raise ValidationError({"role": "The selected role is not available."})
+
+        if user.onboarding_complete:
+            profile = UserProfile.objects.filter(user=user).first()
+            if (
+                profile is None
+                or profile.gender != serializer.validated_data["gender"]
+                or not UserRole.objects.filter(user=user, role=role).exists()
+            ):
+                raise ValidationError(
+                    {"detail": "Onboarding has already been completed."}
+                )
+            return Response(UserSelfSerializer(user).data)
+
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        profile.gender = serializer.validated_data["gender"]
+        profile.save(update_fields=["gender", "updated_at"])
+
+        UserRole.objects.filter(
+            user=user,
+            role__code__in=SystemRoleCode.values,
+        ).delete()
+        UserRole.objects.get_or_create(user=user, role=role)
+        user.onboarding_complete = True
+        user.save(update_fields=["onboarding_complete", "updated_at"])
+        return Response(UserSelfSerializer(user).data)
 
 
 class UserProfileView(APIView):
