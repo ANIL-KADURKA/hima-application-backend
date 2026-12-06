@@ -10,11 +10,12 @@ load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-development-key")
 DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() == "true"
+# Add device LAN addresses through DJANGO_ALLOWED_HOSTS for local device testing.
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv("DJANGO_ALLOWED_HOSTS", "").split(",")
     if host.strip()
-] + ["192.168.1.20"]
+]
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -27,6 +28,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.users",
     "apps.authentication",
+    "apps.communications",
 ]
 
 MIDDLEWARE = [
@@ -80,11 +82,31 @@ ACCESS_TOKEN_TTL_SECONDS = int(os.getenv("ACCESS_TOKEN_TTL_SECONDS", "900"))
 REFRESH_TOKEN_TTL_SECONDS = int(os.getenv("REFRESH_TOKEN_TTL_SECONDS", "2592000"))
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "")
+HIMA_ENVIRONMENT = os.getenv("HIMA_ENVIRONMENT", "development")
+AGORA_APP_CERTIFICATE = os.getenv("AGORA_APP_CERTIFICATE", "")
+AGORA_TOKEN_TTL_SECONDS = int(os.getenv("AGORA_TOKEN_TTL_SECONDS", "3600"))
+DAILY_API_KEY = os.getenv("DAILY_API_KEY", "")
+DAILY_DOMAIN = os.getenv("DAILY_DOMAIN", "")
+DAILY_API_BASE_URL = os.getenv("DAILY_API_BASE_URL", "https://api.daily.co/v1")
+DAILY_HTTP_TIMEOUT_SECONDS = float(os.getenv("DAILY_HTTP_TIMEOUT_SECONDS", "5"))
+DAILY_MEETING_TOKEN_TTL_SECONDS = int(
+    os.getenv("DAILY_MEETING_TOKEN_TTL_SECONDS", "1800")
+)
+DAILY_ROOM_TTL_SECONDS = int(os.getenv("DAILY_ROOM_TTL_SECONDS", "86400"))
+DAILY_MAX_ROOM_PARTICIPANTS = int(os.getenv("DAILY_MAX_ROOM_PARTICIPANTS", "200"))
+DAILY_WEBHOOK_HMAC_SECRET = os.getenv("DAILY_WEBHOOK_HMAC_SECRET", "")
+DAILY_WEBHOOK_TOLERANCE_SECONDS = int(
+    os.getenv("DAILY_WEBHOOK_TOLERANCE_SECONDS", "300")
+)
 REST_FRAMEWORK: dict[str, object] = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "apps.core.exception_handler.api_exception_handler",
+    "DEFAULT_THROTTLE_RATES": {
+        "communications": "60/min",
+        "daily_webhook": "600/min",
+    },
 }
 LOGGING: dict[str, object] = {
     "version": 1,
@@ -119,4 +141,9 @@ SPECTACULAR_SETTINGS: dict[str, object] = {
     "DESCRIPTION": "REST API for the HIMA application backend.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "ConversationTypeEnum": (
+            "apps.communications.models.conversation_model.ConversationType.choices"
+        ),
+    },
 }

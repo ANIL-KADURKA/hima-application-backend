@@ -1,0 +1,282 @@
+from typing import TYPE_CHECKING, cast
+
+import pytest
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.communications.daos.impl.django_communications_dao import (
+    DjangoCommunicationsDAO,
+)
+from apps.communications.models import (
+    CallMode,
+    CallParticipant,
+    CallSession,
+    CallStatus,
+    Conversation,
+    ConversationParticipant,
+    ConversationType,
+    Message,
+)
+from apps.users.models import Role, User, UserRole
+
+if TYPE_CHECKING:
+    from django.contrib.auth.base_user import AbstractBaseUser
+
+
+def authenticate_as(client: APIClient, user: User) -> None:
+    client.force_authenticate(user=cast("AbstractBaseUser", user))
+
+
+def create_client_user(email: str) -> User:
+    user = User.create_user(email=email, full_name=email.split("@", maxsplit=1)[0])
+    UserRole.objects.create(user=user, role=Role.objects.get(code="CLIENT"))
+    return user
+
+
+@pytest.mark.django_db
+def test_chat_contacts_only_lists_users_from_conversations_with_messages() -> None:
+    user = create_client_user("chat-user@example.com")
+    chatted_user = create_client_user("chatted@example.com")
+    empty_conversation_user = create_client_user("empty@example.com")
+    conversation = Conversation.objects.create(
+        conversation_type=ConversationType.ONE_TO_ONE,
+        direct_key=f"{user.pk}:{chatted_user.pk}",
+        created_by=user,
+    )
+    ConversationParticipant.objects.create(conversation=conversation, user=user)
+    ConversationParticipant.objects.create(
+        conversation=conversation,
+        user=chatted_user,
+    )
+    Message.objects.create(
+        conversation=conversation,
+        sender=chatted_user,
+        message_type="text",
+        message_text="Hello",
+    )
+    empty_conversation = Conversation.objects.create(
+        conversation_type=ConversationType.ONE_TO_ONE,
+        direct_key=f"{user.pk}:{empty_conversation_user.pk}",
+        created_by=user,
+    )
+    ConversationParticipant.objects.create(
+        conversation=empty_conversation,
+        user=user,
+    )
+    ConversationParticipant.objects.create(
+        conversation=empty_conversation,
+        user=empty_conversation_user,
+    )
+    client = APIClient()
+    authenticate_as(client, user)
+
+    response = client.get("/api/v1/communications/chat-contacts/")
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.data] == [str(chatted_user.pk)]
+
+
+@pytest.mark.django_db
+def test_two_users_can_accept_friend_request_and_exchange_chat_messages() -> None:
+    sender = create_client_user("friend-sender@example.com")
+    receiver = create_client_user("friend-receiver@example.com")
+    sender_client = APIClient()
+    receiver_client = APIClient()
+    authenticate_as(sender_client, sender)
+    authenticate_as(receiver_client, receiver)
+
+    create_request_response = sender_client.post(
+        "/api/v1/users/friend-requests/",
+        {"receiver_id": str(receiver.pk)},
+        format="json",
+    )
+
+    assert create_request_response.status_code == 201
+    request_id = create_request_response.data["id"]
+    incoming_requests_response = receiver_client.get(
+        "/api/v1/users/friend-requests/?direction=incoming&status=pending"
+    )
+    assert incoming_requests_response.status_code == 200
+    assert [item["id"] for item in incoming_requests_response.data] == [request_id]
+
+    accept_response = receiver_client.post(
+        f"/api/v1/users/friend-requests/{request_id}/accept/"
+    )
+
+    assert accept_response.status_code == 200
+    assert accept_response.data["status"] == "accepted"
+    sender_friends_response = sender_client.get("/api/v1/users/friends/")
+    receiver_friends_response = receiver_client.get("/api/v1/users/friends/")
+    assert sender_friends_response.status_code == 200
+    assert receiver_friends_response.status_code == 200
+    assert [item["id"] for item in sender_friends_response.data] == [str(receiver.pk)]
+    assert [item["id"] for item in receiver_friends_response.data] == [str(sender.pk)]
+
+    conversation_response = sender_client.post(
+        "/api/v1/communications/conversations/",
+        {
+            "conversation_type": "one_to_one",
+            "participant_ids": [str(receiver.pk)],
+        },
+        format="json",
+    )
+
+    assert conversation_response.status_code == 201
+    conversation_id = conversation_response.data["id"]
+    sender_message_response = sender_client.post(
+        f"/api/v1/communications/conversations/{conversation_id}/messages/",
+        {"message_text": "Hello"},
+        format="json",
+    )
+    receiver_message_response = receiver_client.post(
+        f"/api/v1/communications/conversations/{conversation_id}/messages/",
+        {"message_text": "Hi"},
+        format="json",
+    )
+
+    assert sender_message_response.status_code == 201
+    assert receiver_message_response.status_code == 201
+    sender_messages_response = sender_client.get(
+        f"/api/v1/communications/conversations/{conversation_id}/messages/"
+    )
+    receiver_messages_response = receiver_client.get(
+        f"/api/v1/communications/conversations/{conversation_id}/messages/"
+    )
+    assert sender_messages_response.status_code == 200
+    assert receiver_messages_response.status_code == 200
+    assert {message["message_text"] for message in sender_messages_response.data} == {
+        "Hello",
+        "Hi",
+    }
+    assert {message["message_text"] for message in receiver_messages_response.data} == {
+        "Hello",
+        "Hi",
+    }
+
+    sender_contacts_response = sender_client.get(
+        "/api/v1/communications/chat-contacts/"
+    )
+    receiver_contacts_response = receiver_client.get(
+        "/api/v1/communications/chat-contacts/"
+    )
+    assert sender_contacts_response.status_code == 200
+    assert receiver_contacts_response.status_code == 200
+    assert [item["id"] for item in sender_contacts_response.data] == [str(receiver.pk)]
+    assert [item["id"] for item in receiver_contacts_response.data] == [str(sender.pk)]
+
+
+@pytest.mark.django_db
+def test_call_history_filters_and_recipient_can_mark_call_missed() -> None:
+    user = create_client_user("call-user@example.com")
+    incoming_user = create_client_user("caller@example.com")
+    outgoing_user = create_client_user("callee@example.com")
+    missed_call = CallSession.objects.create(
+        call_type="audio",
+        call_mode=CallMode.ONE_TO_ONE,
+        call_status=CallStatus.RINGING,
+        caller=incoming_user,
+        receiver=user,
+    )
+    CallParticipant.objects.create(
+        call_session=missed_call,
+        user=incoming_user,
+        participant_role="caller",
+    )
+    CallParticipant.objects.create(call_session=missed_call, user=user)
+    rejected_caller = create_client_user("rejected-caller@example.com")
+    rejected_call = CallSession.objects.create(
+        call_type="audio",
+        call_mode=CallMode.ONE_TO_ONE,
+        call_status=CallStatus.RINGING,
+        caller=rejected_caller,
+        receiver=user,
+    )
+    CallParticipant.objects.create(
+        call_session=rejected_call,
+        user=rejected_caller,
+        participant_role="caller",
+    )
+    CallParticipant.objects.create(call_session=rejected_call, user=user)
+    successful_call = CallSession.objects.create(
+        call_type="video",
+        call_mode=CallMode.ONE_TO_ONE,
+        call_status=CallStatus.ENDED,
+        caller=user,
+        receiver=outgoing_user,
+        answered_at=timezone.now(),
+        ended_at=timezone.now(),
+        duration_seconds=42,
+    )
+    CallParticipant.objects.create(
+        call_session=successful_call,
+        user=user,
+        participant_role="caller",
+    )
+    CallParticipant.objects.create(call_session=successful_call, user=outgoing_user)
+    client = APIClient()
+    authenticate_as(client, user)
+
+    incoming_calls = client.get("/api/v1/communications/calls/?category=incoming")
+    assert incoming_calls.status_code == 200
+    assert {item["id"] for item in incoming_calls.data} == {
+        str(missed_call.pk),
+        str(rejected_call.pk),
+    }
+
+    missed_response = client.post(
+        f"/api/v1/communications/calls/{missed_call.pk}/missed/"
+    )
+
+    assert missed_response.status_code == 200
+    assert missed_response.data["call_status"] == CallStatus.MISSED
+    assert str(missed_response.data["counterparty"]["id"]) == str(incoming_user.pk)
+
+    rejected_response = client.post(
+        f"/api/v1/communications/calls/{rejected_call.pk}/reject/"
+    )
+    assert rejected_response.status_code == 200
+    assert rejected_response.data["call_status"] == CallStatus.REJECTED
+
+    missed_history = client.get(
+        "/api/v1/communications/calls/?category=missed&call_type=audio"
+    )
+    successful_history = client.get(
+        "/api/v1/communications/calls/?category=successful&call_type=video"
+    )
+
+    assert [item["id"] for item in missed_history.data] == [str(missed_call.pk)]
+    assert [item["id"] for item in successful_history.data] == [str(successful_call.pk)]
+
+
+@pytest.mark.django_db
+def test_caller_join_does_not_answer_a_one_to_one_call() -> None:
+    caller = create_client_user("joining-caller@example.com")
+    receiver = create_client_user("joining-receiver@example.com")
+    call = CallSession.objects.create(
+        call_type="audio",
+        call_mode=CallMode.ONE_TO_ONE,
+        call_status=CallStatus.RINGING,
+        caller=caller,
+        receiver=receiver,
+    )
+    CallParticipant.objects.create(
+        call_session=call,
+        user=caller,
+        participant_role="caller",
+    )
+    CallParticipant.objects.create(call_session=call, user=receiver)
+    dao = DjangoCommunicationsDAO()
+
+    dao.join_call(caller, call)
+
+    call.refresh_from_db()
+    assert call.call_status == CallStatus.RINGING
+    assert call.answered_at is None
+    assert call.started_at is None
+
+    dao.join_call(receiver, call)
+
+    call.refresh_from_db()
+    assert call.call_status == CallStatus.ACCEPTED
+    assert call.answered_at is not None
+    assert call.started_at is not None
