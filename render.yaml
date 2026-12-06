@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: hima-backend
+    runtime: python
+    plan: free
+    branch: deployment/render-free
+    autoDeployTrigger: commit
+    buildCommand: uv sync --frozen --no-dev && uv run --no-sync python src/manage.py collectstatic --noinput
+    startCommand: uv run --no-sync python src/manage.py migrate && uv run --no-sync python -m gunicorn --chdir src --bind 0.0.0.0:$PORT --workers 1 --threads 4 config.wsgi:application
+    healthCheckPath: /api/v1/health/
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: HIMA_ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
