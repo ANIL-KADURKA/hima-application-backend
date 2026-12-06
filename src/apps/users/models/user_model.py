@@ -35,7 +35,15 @@ class User(TimestampedModel):
     )
     is_email_verified = models.BooleanField(default=False)
     is_phone_verified = models.BooleanField(default=False)
+    onboarding_complete = models.BooleanField(default=False)
     referral_code = models.CharField(max_length=20, unique=True, null=True, blank=True)  # noqa: DJ001
+    referred_by = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="referrals",
+    )
     deletion_requested_at = models.DateTimeField(null=True, blank=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
     last_login_at = models.DateTimeField(null=True, blank=True)
@@ -53,6 +61,7 @@ class User(TimestampedModel):
         email: str | None = None,
         phone_number: str | None = None,
         full_name: str | None = None,
+        referred_by: User | None = None,
     ) -> User:
         if email is None and phone_number is None:
             raise ValueError("A user must have an email address or phone number.")
@@ -62,6 +71,7 @@ class User(TimestampedModel):
             email=normalized_email,
             phone_number=phone_number,
             full_name=full_name,
+            referred_by=referred_by,
         )
         user.save()
         return user

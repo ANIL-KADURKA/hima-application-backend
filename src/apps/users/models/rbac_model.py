@@ -6,6 +6,11 @@ from django.db import models
 from apps.core.models import TimestampedModel
 
 
+class SystemRoleCode(models.TextChoices):
+    CLIENT = "CLIENT", "Client"
+    CREATOR = "CREATOR", "Creator"
+
+
 class Role(TimestampedModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=100, unique=True)

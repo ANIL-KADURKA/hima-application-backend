@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import models
 
 from apps.core.models import TimestampedModel
+from apps.users.models.interest_model import InterestCategory, UserProfileInterest
 
 
 class Gender(models.TextChoices):
@@ -31,6 +32,11 @@ class UserProfile(TimestampedModel):
     profile_photo_url = models.TextField(null=True, blank=True)  # noqa: DJ001
     bio = models.TextField(null=True, blank=True)  # noqa: DJ001
     country_code = models.CharField(max_length=5, null=True, blank=True)  # noqa: DJ001
+    interests = models.ManyToManyField(
+        InterestCategory,
+        through=UserProfileInterest,
+        related_name="profiles",
+    )
 
     class Meta(TimestampedModel.Meta):
         abstract = False
