@@ -29,6 +29,59 @@ The PostgreSQL container is only needed once; start it again with
 
 The health endpoint is available at `GET /api/v1/health/`.
 
+## Free deployment on Render
+
+The root `render.yaml` defines a free Python web service that deploys only from
+`deployment/render-free` and automatically deploys each commit pushed to that
+branch. It runs migrations before starting Gunicorn and collects static files
+with WhiteNoise. The deployment branch is pinned to Python 3.12.
+
+For a free PostgreSQL database, use Supabase. Its free projects can pause after
+one week without activity, so allow time for the database to resume:
+
+1. Create a Supabase project and database, then copy its PostgreSQL connection
+   string from **Connect**. Choose **Session pooler** (port `5432`), not
+   **Transaction pooler** (port `6543`); the session pooler is compatible with
+   persistent Django connections and supports IPv4-only clients. Keep the
+   connection string private; do not put it in Git.
+2. Sign in to Render with GitHub, authorize access to this repository, and
+   create a Blueprint from the repository's `deployment/render-free` branch.
+3. During setup, enter the Supabase connection string for the `DATABASE_URL`
+   prompted by the Blueprint. Render generates `DJANGO_SECRET_KEY`; the
+   Blueprint sets `DJANGO_DEBUG=false`.
+4. Apply the Blueprint. Render builds and deploys the service, runs migrations,
+   and exposes the health endpoint at `/api/v1/health/`.
+
+For future releases, commit and push changes to `deployment/render-free`:
+
+```shell
+git switch deployment/render-free
+git add .
+git commit -m "feat: describe the change"
+git push origin deployment/render-free
+```
+
+Render's free web services sleep after 15 minutes without traffic and can take
+about a minute to wake. Supabase Free projects pause after a week without
+activity.
+Configure optional Google/Firebase, Agora, and Daily credentials directly in
+the Render Dashboard; never commit them to the repository.
+
+## Supabase GitHub integration
+
+The Supabase CLI configuration lives in the root `supabase/` directory. In the
+Supabase Dashboard, open **Project Settings → Integrations → GitHub
+Integration**, authorize GitHub, select this repository, and set **Working
+directory** to `.`. Enable the integration and, if desired, automatic
+branching. Leave production deployment disabled unless you explicitly want
+Supabase to deploy migrations to the production project.
+
+Supabase branching applies SQL migrations from `supabase/migrations/`;
+it does not run the Django migrations under `src/apps/*/migrations/`. Add
+equivalent Supabase SQL migrations before relying on Supabase preview branches
+to create the application's schema. Keep database connection strings and
+other credentials out of Git.
+
 ## Inspecting PostgreSQL with pgweb
 
 pgweb provides a browser-based interface for inspecting and querying the
