@@ -13,6 +13,7 @@ class AuthenticationServiceInterface(Protocol):
         provider: AuthProviderName,
         token: str,
         metadata: SessionMetadata,
+        referral_code: str | None = None,
     ) -> SessionCredentials:
         """Verify an identity and issue a HIMA session."""
         ...

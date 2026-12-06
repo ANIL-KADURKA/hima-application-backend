@@ -28,6 +28,12 @@ class SignInRequestSerializer(serializers.Serializer[dict[str, str]]):
         required=False,
         help_text="Optional client application version.",
     )
+    referral_code = serializers.CharField(
+        max_length=20,
+        trim_whitespace=True,
+        required=False,
+        help_text="Optional referral code for a new account.",
+    )
 
 
 class RefreshRequestSerializer(serializers.Serializer[dict[str, str]]):

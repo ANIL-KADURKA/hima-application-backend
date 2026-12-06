@@ -10,7 +10,11 @@ from apps.users.models import User
 
 
 class AuthenticationDAO(Protocol):
-    def resolve_identity(self, identity: VerifiedIdentity) -> User:
+    def resolve_identity(
+        self,
+        identity: VerifiedIdentity,
+        referral_code: str | None = None,
+    ) -> User:
         """Find or create the HIMA user associated with a verified identity."""
         ...
 

@@ -1,9 +1,15 @@
 from rest_framework import serializers
 
-from apps.users.models import UserProfile
+from apps.users.models import InterestCategory, User, UserPreferences, UserProfile
 
 
 class UserProfileSerializer(serializers.ModelSerializer[UserProfile]):
+    interests = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=InterestCategory.objects.filter(is_active=True),
+        required=False,
+    )
+
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         model = UserProfile
         fields = [
@@ -13,7 +19,68 @@ class UserProfileSerializer(serializers.ModelSerializer[UserProfile]):
             "profile_photo_url",
             "bio",
             "country_code",
+            "interests",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
+
+
+class PublicUserProfileSerializer(serializers.ModelSerializer[User]):
+    display_name = serializers.SerializerMethodField()
+    profile_photo_url = serializers.SerializerMethodField()
+    bio = serializers.SerializerMethodField()
+    languages = serializers.SerializerMethodField()
+    interests = serializers.SerializerMethodField()
+
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+        model = User
+        fields = [
+            "id",
+            "full_name",
+            "user_name",
+            "display_name",
+            "profile_photo_url",
+            "bio",
+            "languages",
+            "interests",
+        ]
+        read_only_fields = fields
+
+    @staticmethod
+    def _profile(user: User) -> UserProfile | None:
+        return UserProfile.objects.filter(user=user).first()
+
+    def get_display_name(self, user: User) -> str | None:
+        profile = self._profile(user)
+        if profile is not None and profile.display_name:
+            return profile.display_name
+        return user.full_name
+
+    def get_profile_photo_url(self, user: User) -> str | None:
+        profile = self._profile(user)
+        return profile.profile_photo_url if profile is not None else None
+
+    def get_bio(self, user: User) -> str | None:
+        profile = self._profile(user)
+        return profile.bio if profile is not None else None
+
+    def get_languages(self, user: User) -> list[str]:
+        preferences = (
+            UserPreferences.objects.filter(user=user).select_related("language").first()
+        )
+        if preferences is None:
+            return []
+        if preferences.language is None:
+            return []
+        return [preferences.language.language_name]
+
+    def get_interests(self, user: User) -> list[str]:
+        profile = self._profile(user)
+        if profile is None:
+            return []
+        return list(
+            profile.interests.filter(is_active=True)
+            .order_by("display_order", "name")
+            .values_list("name", flat=True)
+        )

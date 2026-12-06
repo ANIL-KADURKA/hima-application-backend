@@ -10,13 +10,18 @@ from apps.authentication.services.errors import InvalidProviderToken
 
 
 class SuccessfulAuthenticationService:
+    def __init__(self) -> None:
+        self.referral_code: str | None = None
+
     def sign_in(
         self,
         provider: str,
         token: str,
         metadata: object,
+        referral_code: str | None = None,
     ) -> SessionCredentials:
         del provider, token, metadata
+        self.referral_code = referral_code
         return SessionCredentials(
             user_id=str(uuid4()),
             email="hima@example.com",
@@ -35,8 +40,9 @@ class RejectedAuthenticationService:
         provider: str,
         token: str,
         metadata: object,
+        referral_code: str | None = None,
     ) -> SessionCredentials:
-        del provider, token, metadata
+        del provider, token, metadata, referral_code
         raise InvalidProviderToken("The provider token is invalid.")
 
 
@@ -44,11 +50,12 @@ def test_google_endpoint_returns_hima_session_tokens(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     client = APIClient()
+    authentication_service = SuccessfulAuthenticationService()
     with (
         caplog.at_level(logging.INFO, logger="apps.api"),
         patch(
             "apps.authentication.views.authentication_view._authentication_service",
-            return_value=SuccessfulAuthenticationService(),
+            return_value=authentication_service,
         ),
     ):
         response = client.post(
@@ -82,6 +89,28 @@ def test_google_endpoint_returns_hima_session_tokens(
     assert "provider-id-token" not in caplog.text
     assert "signed-access" not in caplog.text
     assert "opaque-refresh" not in caplog.text
+    assert authentication_service.referral_code is None
+
+
+def test_firebase_endpoint_forwards_referral_code_to_authentication_service() -> None:
+    client = APIClient()
+    authentication_service = SuccessfulAuthenticationService()
+    with patch(
+        "apps.authentication.views.authentication_view._authentication_service",
+        return_value=authentication_service,
+    ):
+        response = client.post(
+            "/api/v1/auth/firebase/",
+            {
+                "id_token": "provider-id-token",
+                "device_id": "device-1",
+                "referral_code": "WFPQ9618",
+            },
+            format="json",
+        )
+
+    assert response.status_code == 200
+    assert authentication_service.referral_code == "WFPQ9618"
 
 
 def test_google_endpoint_rejects_invalid_provider_token() -> None:

@@ -3,12 +3,18 @@ import uuid
 import pytest
 from django.test import override_settings
 
+from apps.authentication.daos.impl.django_authentication_dao import (
+    DjangoAuthenticationDAO,
+)
 from apps.authentication.dtos.authentication_dto import (
     SessionMetadata,
     VerifiedIdentity,
 )
 from apps.authentication.models import UserSession
-from apps.authentication.services.errors import RefreshTokenRejected
+from apps.authentication.services.errors import (
+    InvalidReferralCode,
+    RefreshTokenRejected,
+)
 from apps.authentication.services.impl.authentication_service_impl import (
     AuthenticationServiceImpl,
 )
@@ -31,9 +37,15 @@ class FakeDAO:
         self._session_id = session_id
         self.identity: VerifiedIdentity | None = None
         self.metadata: SessionMetadata | None = None
+        self.referral_code: str | None = None
 
-    def resolve_identity(self, identity: VerifiedIdentity) -> User:
+    def resolve_identity(
+        self,
+        identity: VerifiedIdentity,
+        referral_code: str | None = None,
+    ) -> User:
         self.identity = identity
+        self.referral_code = referral_code
         return self._user
 
     def create_session(
@@ -85,7 +97,12 @@ def test_sign_in_issues_hima_tokens_after_provider_verification() -> None:
         user_agent=None,
     )
 
-    credentials = service.sign_in("google", "provider-token", metadata)
+    credentials = service.sign_in(
+        "google",
+        "provider-token",
+        metadata,
+        referral_code="WFPQ9618",
+    )
 
     assert credentials.user_id == str(user.pk)
     assert credentials.session_id == str(session_id)
@@ -94,6 +111,7 @@ def test_sign_in_issues_hima_tokens_after_provider_verification() -> None:
     assert credentials.expires_in == 300
     assert dao.identity == identity
     assert dao.metadata == metadata
+    assert dao.referral_code == "WFPQ9618"
     assert decode_access_token(credentials.access_token) == (
         str(session_id),
         str(user.pk),
@@ -115,3 +133,35 @@ def test_refresh_rejects_unrecognized_token() -> None:
 
     with pytest.raises(RefreshTokenRejected):
         service.refresh("invalid-refresh-token")
+
+
+@pytest.mark.django_db
+def test_new_identity_is_linked_to_the_referrer_from_a_valid_code() -> None:
+    referrer = User.create_user(phone_number="+14155550100")
+    referrer.referral_code = "WFPQ9618"
+    referrer.save(update_fields=["referral_code", "updated_at"])
+    identity = VerifiedIdentity(
+        provider="firebase_phone",
+        provider_user_id="firebase-new-user",
+        phone_number="+14155550101",
+        phone_verified=True,
+    )
+
+    user = DjangoAuthenticationDAO().resolve_identity(identity, "wfpq9618")
+
+    assert user.referred_by == referrer
+
+
+@pytest.mark.django_db
+def test_new_identity_rejects_an_unknown_referral_code() -> None:
+    identity = VerifiedIdentity(
+        provider="firebase_phone",
+        provider_user_id="firebase-new-user",
+        phone_number="+14155550102",
+        phone_verified=True,
+    )
+
+    with pytest.raises(InvalidReferralCode):
+        DjangoAuthenticationDAO().resolve_identity(identity, "UNKNOWN")
+
+    assert not User.objects.filter(phone_number="+14155550102").exists()

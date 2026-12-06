@@ -1,0 +1,43 @@
+from rest_framework import serializers
+
+from apps.users.models import FriendRequest, FriendRequestStatus, User
+
+
+class DirectoryUserSerializer(serializers.ModelSerializer[User]):
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+        model = User
+        fields = ["id", "full_name", "user_name"]
+        read_only_fields = fields
+
+
+class FriendRequestCreateSerializer(serializers.Serializer[dict[str, object]]):
+    receiver_id = serializers.UUIDField()
+
+
+class FriendRequestQuerySerializer(serializers.Serializer[dict[str, object]]):
+    direction = serializers.ChoiceField(
+        choices=["incoming", "outgoing", "all"], default="incoming"
+    )
+    status = serializers.ChoiceField(
+        choices=FriendRequestStatus.choices,
+        required=False,
+    )
+
+
+class FriendsQuerySerializer(serializers.Serializer[dict[str, object]]):
+    category = serializers.SlugField(max_length=50, required=False)
+
+
+class DirectoryQuerySerializer(serializers.Serializer[dict[str, object]]):
+    category = serializers.SlugField(max_length=50, required=False)
+    sort = serializers.ChoiceField(choices=["all", "new"], default="all")
+
+
+class FriendRequestSerializer(serializers.ModelSerializer[FriendRequest]):
+    sender = DirectoryUserSerializer(read_only=True)
+    receiver = DirectoryUserSerializer(read_only=True)
+
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+        model = FriendRequest
+        fields = ["id", "sender", "receiver", "status", "created_at", "responded_at"]
+        read_only_fields = fields

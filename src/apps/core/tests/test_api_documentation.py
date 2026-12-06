@@ -19,6 +19,7 @@ def test_openapi_schema_documents_current_api_routes() -> None:
     assert "/api/v1/auth/refresh/" in paths
     assert "/api/v1/auth/logout/" in paths
     assert "/api/v1/users/me/" in paths
+    assert "/api/v1/users/me/onboarding/" in paths
     assert "/api/v1/users/me/profile/" in paths
     assert "/api/v1/users/me/preferences/" in paths
     assert paths["/api/v1/auth/google/"]["post"]["summary"] == "Sign in with Google"

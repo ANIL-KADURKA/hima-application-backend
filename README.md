@@ -61,6 +61,20 @@ The shared PostgreSQL schema is owned by Django models and migrations in the
 uv run python src/manage.py migrate
 ```
 
+After pulling backend changes, run migrations before starting the API. The
+social, interest-category, and call APIs depend on the latest users and
+communications migrations. Missing migrations can cause social-permission
+`403` responses or database-related `500` responses. Check which migrations are
+applied and update the database:
+
+```shell
+uv run python src/manage.py showmigrations users communications
+uv run python src/manage.py migrate
+```
+
+A `403` may still be expected when the authenticated account's role does not
+grant access to a role-restricted endpoint, such as creator/client discovery.
+
 For Google sign-in, the client sends its Google ID token to
 `POST /api/v1/auth/google/`. The backend validates the token audience against
 `GOOGLE_CLIENT_ID`. For Firebase phone sign-in, the client completes Firebase's
@@ -82,6 +96,125 @@ Authenticated user endpoints:
 - `GET` / `PATCH /api/v1/users/me/` (name and username)
 - `GET` / `PATCH /api/v1/users/me/profile/`
 - `GET` / `PATCH /api/v1/users/me/preferences/`
+- `GET /api/v1/users/creators/` for clients and `GET
+  /api/v1/users/clients/` for creators
+- `GET /api/v1/users/interest-categories/`; update profile interests with
+  `PATCH /api/v1/users/me/profile/` and an `interests` array of category UUIDs
+- `GET /api/v1/users/friends/?category=music` to filter accepted friends by an
+  active interest category (omit `category` to list all friends)
+- `GET /api/v1/users/me/followers/`, `GET
+  /api/v1/users/me/following/`, `POST /api/v1/users/{id}/follow/`, and
+  `DELETE /api/v1/users/{id}/follow/`
+- `GET/POST /api/v1/users/friend-requests/` and
+  `POST /api/v1/users/friend-requests/{id}/accept/` or `/reject/`
+
+### Roles and administration
+
+The users migration seeds the system roles `ADMIN`, `CREATOR`, and `CLIENT` and
+their permissions. New and existing accounts receive `CLIENT` by default.
+After the first user has signed in, grant the initial administrator role from
+the deployment shell:
+
+```shell
+uv run python src/manage.py grant_admin_role --email admin@example.com
+```
+
+Admin endpoints require a valid HIMA bearer token and the relevant role
+permission:
+
+- `GET /api/v1/admin/users/` and `POST /api/v1/admin/users/{id}/status/`
+  (suspend or restore with `{"action":"suspend","reason":"..."}` or
+  `{"action":"restore"}`)
+- `GET /api/v1/admin/roles/`, `POST /api/v1/admin/users/{id}/roles/`, and
+  `DELETE /api/v1/admin/users/{id}/roles/` (body: `{"role_code":"CREATOR"}`)
+- `GET/POST /api/v1/admin/interest-categories/` and
+  `GET/PATCH/DELETE /api/v1/admin/interest-categories/{id}/` (DELETE
+  deactivates the category without deleting saved profile interests)
+
+Suspending an account revokes its active sessions. A suspended account cannot
+authenticate or use existing access tokens.
+
+### Chat, calls, live streams, and Agora
+
+HIMA stores conversations, group participants, messages, call sessions, and
+live-stream sessions. The communication provider interface is separate from
+these records so a provider adapter and the active route can be replaced
+without changing the HIMA domain models.
+
+Available endpoints include:
+
+- `GET/POST /api/v1/communications/conversations/`
+- `GET /api/v1/communications/chat-contacts/` (other active users in a
+  conversation with at least one non-deleted message)
+- `GET/POST /api/v1/communications/conversations/{id}/messages/`
+- `POST /api/v1/communications/chat/token/`
+- `GET /api/v1/communications/calls/?category=incoming|missed|successful&call_type=audio|video`
+  for call history; the filters can be used independently
+- `POST /api/v1/communications/calls/`, then
+  `POST /api/v1/communications/calls/{id}/join/`, `/leave/`, or `/end/`;
+  `GET /api/v1/communications/calls/{id}/`; recipients can answer with `/join/`,
+  decline with `/reject/`, or mark a timed-out ringing call missed with `/missed/`.
+  The `incoming` history category returns one-to-one calls currently ringing for
+  the authenticated recipient.
+- `POST /api/v1/communications/live-streams/`, then
+  `POST /api/v1/communications/live-streams/{id}/start/`, `/join/`, `/leave/`,
+  `/co-hosts/`, or `/end/`
+
+Call and live-stream creation accept an optional `Idempotency-Key` header
+(1-128 characters) so clients can safely retry a creation request without
+creating another provider room.
+
+Agora remains installed and remains the seeded default route. HIMA chat stays
+provider-independent and its existing Agora Chat token endpoint is unchanged.
+Daily is an additional adapter for audio/video calls, group calls, and
+interactive live rooms. Routes select one provider per capability and
+environment; an administrator can switch a route without changing active
+sessions, which continue using their stored provider mapping.
+
+Configure Daily outside the database using `DAILY_API_KEY` and `DAILY_DOMAIN`.
+Optional controls are `DAILY_API_BASE_URL`, `DAILY_HTTP_TIMEOUT_SECONDS`,
+`DAILY_MEETING_TOKEN_TTL_SECONDS`, `DAILY_ROOM_TTL_SECONDS`, and
+`DAILY_MAX_ROOM_PARTICIPANTS`. Configure the public Daily domain through
+`PUT /api/v1/communications/admin/providers/daily/config/` with
+`{"domain":"<your Daily domain>"}` (or omit `domain` to use `DAILY_DOMAIN`).
+The API key is resolved only from the environment and is never returned or
+stored in PostgreSQL. Daily rooms are private, expire, start with audio/video
+off, and have Daily room chat disabled; HIMA conversations remain the chat
+system. Hosts receive elevated room permissions; co-hosts and audience members
+receive separate permissions, with audience publishing disabled.
+
+Configure Agora as before: set `AGORA_APP_CERTIFICATE` outside the database and
+`AGORA_TOKEN_TTL_SECONDS` (1-86400), then configure its public App ID through
+`PUT /api/v1/communications/admin/providers/agora/config/` with
+`{"app_identifier":"<32-character Agora App ID>"}`. Raw Agora certificates are
+never accepted or stored by the API. Switch a supported capability with
+`PUT
+/api/v1/communications/admin/providers/routes/{capability}/` and
+`{"provider_code":"daily","is_enabled":true}` or
+`{"provider_code":"agora","is_enabled":true}`. Daily supports the `audio`,
+`video`, and `live_stream` routes; `chat` remains Agora/HIMA-only. Set
+`HIMA_ENVIRONMENT` to match the deployment; development routes are seeded for
+Agora, so Daily must be configured and selected explicitly.
+
+Register `POST /api/v1/communications/webhooks/daily/` as a Daily webhook and
+set `DAILY_WEBHOOK_HMAC_SECRET` to the webhook's Base64 HMAC secret. The handler
+verifies `X-Webhook-Signature` and `X-Webhook-Timestamp`, rejects stale
+deliveries, and deduplicates Daily participant events by event type and
+participant session ID. It stores verified webhook events for audit and updates
+matching HIMA call/stream lifecycle records. Subscribe to `meeting.started`,
+`meeting.ended`, `participant.joined`, and `participant.left` at minimum.
+
+Daily rooms here are interactive meeting rooms. HLS/RTMP broadcasting is not
+enabled: verify the Daily account's product entitlements and audience limits
+before adding a broadcast path.
+
+The frontend uses Agora RTM for live message notifications and the backend REST
+API as the durable message history. It uses Agora RTC for audio/video media;
+call invitations are discovered through the authenticated `incoming` history
+endpoint while the app is active. The included `agora-token-builder` package
+currently generates the compatible legacy AccessToken format; verify the token
+format against the Agora project and deployed SDK versions before production
+rollout. Agora recommends AccessToken2 for new token-server deployments.
 
 The backend never receives the Firebase SMS code itself. The supplied
 `auth_challenges` table remains for the email-OTP use case in the shared schema;
@@ -93,10 +226,9 @@ Interactive API documentation is available at:
 - ReDoc: `http://127.0.0.1:8000/api/redoc/`
 - OpenAPI schema: `http://127.0.0.1:8000/api/schema/`
 
-Swagger documents the health check, Google and Firebase sign-in, refresh and
-logout operations, and the authenticated user, profile, and preferences
-endpoints. Use the **Authorize** control in Swagger UI to enter a HIMA access
-token for endpoints marked as requiring bearer authentication.
+Swagger documents the health check, authentication, user, admin, and
+communication endpoints. Use the **Authorize** control in Swagger UI to enter
+a HIMA access token for endpoints marked as requiring bearer authentication.
 
 API errors use the same JSON envelope:
 
