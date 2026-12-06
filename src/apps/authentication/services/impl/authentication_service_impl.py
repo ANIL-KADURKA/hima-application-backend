@@ -38,10 +38,11 @@ class AuthenticationServiceImpl(AuthenticationServiceInterface):
         provider: AuthProviderName,
         token: str,
         metadata: SessionMetadata,
+        referral_code: str | None = None,
     ) -> SessionCredentials:
         verifier = self._verifiers[provider]
         identity: VerifiedIdentity = verifier.verify(token)
-        user = self._dao.resolve_identity(identity)
+        user = self._dao.resolve_identity(identity, referral_code)
         session, refresh_token = self._dao.create_session(
             user=user,
             provider=identity.provider,

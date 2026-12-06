@@ -23,12 +23,27 @@ from apps.authentication.models import (
     UserAuthProvider,
     UserSession,
 )
-from apps.authentication.services.errors import AccountUnavailable, IdentityLinkConflict
-from apps.users.models import AccountStatus, User, UserPreferences, UserProfile
+from apps.authentication.services.errors import (
+    AccountUnavailable,
+    IdentityLinkConflict,
+    InvalidReferralCode,
+)
+from apps.users.models import (
+    AccountStatus,
+    Role,
+    User,
+    UserPreferences,
+    UserProfile,
+    UserRole,
+)
 
 
 class DjangoAuthenticationDAO:
-    def resolve_identity(self, identity: VerifiedIdentity) -> User:
+    def resolve_identity(
+        self,
+        identity: VerifiedIdentity,
+        referral_code: str | None = None,
+    ) -> User:
         with transaction.atomic():
             provider_link = (
                 UserAuthProvider.objects.select_for_update()
@@ -59,12 +74,14 @@ class DjangoAuthenticationDAO:
 
             matched_user = email_user or phone_user
             if matched_user is None:
+                referring_user = self._find_referring_user(referral_code)
                 resolved_user = User.create_user(
                     email=self._normalized_email(identity),
                     phone_number=(
                         identity.phone_number if identity.phone_verified else None
                     ),
                     full_name=identity.full_name,
+                    referred_by=referring_user,
                 )
             else:
                 resolved_user = matched_user
@@ -80,6 +97,18 @@ class DjangoAuthenticationDAO:
             )
             self._ensure_user_defaults(resolved_user, identity)
             return resolved_user
+
+    @staticmethod
+    def _find_referring_user(referral_code: str | None) -> User | None:
+        if referral_code is None:
+            return None
+
+        referring_user = User.objects.filter(
+            referral_code__iexact=referral_code
+        ).first()
+        if referring_user is None:
+            raise InvalidReferralCode("The referral code is invalid.")
+        return referring_user
 
     def create_session(
         self,
@@ -263,6 +292,9 @@ class DjangoAuthenticationDAO:
             defaults={"display_name": identity.full_name},
         )
         UserPreferences.objects.get_or_create(user=user)
+        client_role = Role.objects.filter(code="CLIENT", is_active=True).first()
+        if client_role is not None:
+            UserRole.objects.get_or_create(user=user, role=client_role)
 
     @staticmethod
     def _require_active_user(user: User) -> None:

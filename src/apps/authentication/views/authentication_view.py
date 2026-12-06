@@ -40,6 +40,7 @@ from apps.authentication.services.errors import (
     IdentityLinkConflict,
     IdentityProviderUnavailable,
     InvalidProviderToken,
+    InvalidReferralCode,
     ProviderNotConfigured,
     RefreshTokenRejected,
 )
@@ -151,6 +152,7 @@ _SIGN_IN_REQUEST_EXAMPLE = OpenApiExample(
         "device_name": "Alex's phone",
         "platform": "ios",
         "app_version": "1.0.0",
+        "referral_code": "WFPQ9618",
     },
     request_only=True,
 )
@@ -305,7 +307,15 @@ class ProviderSignInView(APIView):
                 provider=self.provider,
                 token=serializer.validated_data["id_token"],
                 metadata=_session_metadata(request, serializer.validated_data),
+                referral_code=serializer.validated_data.get("referral_code"),
             )
+        except InvalidReferralCode as error:
+            logger.info(
+                "Authentication service failed operation=sign_in provider=%s error=%s",
+                self.provider,
+                type(error).__name__,
+            )
+            raise ValidationError({"referral_code": str(error)}) from error
         except InvalidProviderToken as error:
             logger.info(
                 "Authentication service failed operation=sign_in provider=%s error=%s",
