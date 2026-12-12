@@ -46,6 +46,10 @@ def test_creator_and_client_discovery_is_role_restricted() -> None:
     music = InterestCategory.objects.create(code="music", name="Music")
     client_profile, _ = UserProfile.objects.get_or_create(user=another_client)
     client_profile.interests.add(music)
+    photo = "https://example.com/directory-avatar.png"
+    UserProfile.objects.update_or_create(
+        user=creator_user, defaults={"profile_photo_url": photo}
+    )
     client = APIClient()
 
     authenticate_as(client, client_user)
@@ -53,7 +57,9 @@ def test_creator_and_client_discovery_is_role_restricted() -> None:
     forbidden_clients_response = client.get("/api/v1/users/clients/")
 
     assert creators_response.status_code == 200
-    assert [item["id"] for item in creators_response.data] == [str(creator_user.pk)]
+    assert [
+        (item["id"], item["profile_photo_url"]) for item in creators_response.data
+    ] == [(str(creator_user.pk), photo)]
     assert forbidden_clients_response.status_code == 403
 
     authenticate_as(client, creator_user)
@@ -64,6 +70,7 @@ def test_creator_and_client_discovery_is_role_restricted() -> None:
         str(client_user.pk),
         str(another_client.pk),
     }
+    assert all(item["profile_photo_url"] is None for item in clients_response.data)
     filtered_clients_response = client.get("/api/v1/users/clients/?category=music")
     newest_clients_response = client.get("/api/v1/users/clients/?sort=new")
     assert [item["id"] for item in filtered_clients_response.data] == [

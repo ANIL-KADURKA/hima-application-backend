@@ -17,7 +17,7 @@ from apps.communications.models import (
     ConversationType,
     Message,
 )
-from apps.users.models import Role, User, UserRole
+from apps.users.models import Role, User, UserProfile, UserRole
 
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
@@ -70,10 +70,17 @@ def test_chat_contacts_only_lists_users_from_conversations_with_messages() -> No
     client = APIClient()
     authenticate_as(client, user)
 
+    photo = "https://example.com/chat-avatar.png"
+    UserProfile.objects.update_or_create(
+        user=chatted_user, defaults={"profile_photo_url": photo}
+    )
+
     response = client.get("/api/v1/communications/chat-contacts/")
 
     assert response.status_code == 200
-    assert [item["id"] for item in response.data] == [str(chatted_user.pk)]
+    assert [(item["id"], item["profile_photo_url"]) for item in response.data] == [
+        (str(chatted_user.pk), photo)
+    ]
 
 
 @pytest.mark.django_db
