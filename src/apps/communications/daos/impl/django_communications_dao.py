@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
-from django.db.models import F, Max, QuerySet
+from django.db.models import F, Max, OuterRef, Prefetch, Q, QuerySet, Subquery
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -100,13 +100,30 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             return conversation
 
     def list_conversations(self, user: User) -> QuerySet[Conversation]:
+        membership = ConversationParticipant.objects.filter(
+            conversation_id=OuterRef("pk"), user=user, is_active=True
+        )
+        other_participants = (
+            ConversationParticipant.objects.filter(is_active=True)
+            .exclude(user=user)
+            .select_related("user__profile")
+            .order_by("joined_at", "pk")
+        )
         return (
             Conversation.objects.filter(
                 participants__user=user,
                 participants__is_active=True,
             )
-            .distinct()
-            .order_by("-last_message_at", "-created_at")
+            .annotate(unread_count=Subquery(membership.values("unread_count")[:1]))
+            .select_related("last_message__sender")
+            .prefetch_related(
+                Prefetch(
+                    "participants",
+                    queryset=other_participants,
+                    to_attr="inbox_participants",
+                )
+            )
+            .order_by(F("last_message_at").desc(nulls_last=True), "-created_at", "-pk")
         )
 
     def list_chat_contacts(self, user: User) -> QuerySet[User]:
@@ -146,8 +163,53 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                 deleted_at__isnull=True,
             )
             .select_related("sender")
-            .order_by("-sent_at")[:100]
+            .order_by("-sent_at", "-pk")[:100]
         )
+
+    def mark_conversation_read(
+        self, user: User, conversation_id: UUID, message_id: UUID
+    ) -> None:
+        with transaction.atomic():
+            # Serialize reads with sends so newer messages stay unread.
+            conversation = (
+                Conversation.objects.select_for_update(of=("self",))
+                .filter(
+                    pk=conversation_id,
+                    participants__user=user,
+                    participants__is_active=True,
+                )
+                .first()
+            )
+            if conversation is None:
+                raise NotFound("Conversation not found.")
+            membership = ConversationParticipant.objects.select_related(
+                "last_read_message"
+            ).get(conversation=conversation, user=user, is_active=True)
+            message = Message.objects.filter(
+                pk=message_id, conversation=conversation, deleted_at__isnull=True
+            ).first()
+            if message is None:
+                raise NotFound("Message not found.")
+            previous = membership.last_read_message
+            if previous is not None and (previous.sent_at, previous.pk) >= (
+                message.sent_at,
+                message.pk,
+            ):
+                return
+
+            membership.last_read_message = message
+            membership.unread_count = (
+                Message.objects.filter(
+                    conversation=conversation, deleted_at__isnull=True
+                )
+                .filter(
+                    Q(sent_at__gt=message.sent_at)
+                    | Q(sent_at=message.sent_at, pk__gt=message.pk)
+                )
+                .exclude(sender=user)
+                .count()
+            )
+            membership.save(update_fields=["last_read_message", "unread_count"])
 
     def create_message(
         self,
