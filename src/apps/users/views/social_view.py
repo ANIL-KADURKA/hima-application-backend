@@ -32,6 +32,7 @@ from apps.users.serializers.profile_serializer import PublicUserProfileSerialize
 from apps.users.serializers.social_serializer import (
     DirectoryQuerySerializer,
     DirectoryUserSerializer,
+    DirectoryUserWithPhotoSerializer,
     FriendRequestCreateSerializer,
     FriendRequestQuerySerializer,
     FriendRequestSerializer,
@@ -127,7 +128,7 @@ class CreatorsView(APIView):
     @extend_schema(
         summary="List active creator accounts",
         parameters=[DirectoryQuerySerializer],
-        responses=DirectoryUserSerializer(many=True),
+        responses=DirectoryUserWithPhotoSerializer(many=True),
         tags=["users"],
     )
     def get(self, request: Request) -> Response:
@@ -138,7 +139,11 @@ class CreatorsView(APIView):
             user_roles__in=_role_user_ids("CREATOR"),
         ).exclude(pk=_authenticated_user(request).pk)
         creators = _filter_directory_users(creators, serializer.validated_data)
-        return Response(DirectoryUserSerializer(creators, many=True).data)
+        return Response(
+            DirectoryUserWithPhotoSerializer(
+                creators.select_related("profile"), many=True
+            ).data
+        )
 
 
 class ClientsView(APIView):
@@ -148,7 +153,7 @@ class ClientsView(APIView):
     @extend_schema(
         summary="List active client accounts",
         parameters=[DirectoryQuerySerializer],
-        responses=DirectoryUserSerializer(many=True),
+        responses=DirectoryUserWithPhotoSerializer(many=True),
         tags=["users"],
     )
     def get(self, request: Request) -> Response:
@@ -159,7 +164,11 @@ class ClientsView(APIView):
             user_roles__in=_role_user_ids("CLIENT"),
         ).exclude(pk=_authenticated_user(request).pk)
         clients = _filter_directory_users(clients, serializer.validated_data)
-        return Response(DirectoryUserSerializer(clients, many=True).data)
+        return Response(
+            DirectoryUserWithPhotoSerializer(
+                clients.select_related("profile"), many=True
+            ).data
+        )
 
 
 class FollowersView(APIView):

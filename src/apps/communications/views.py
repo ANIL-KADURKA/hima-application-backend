@@ -42,7 +42,7 @@ from apps.users.permissions import (
     CanUseCalls,
     CanUseChat,
 )
-from apps.users.serializers.social_serializer import DirectoryUserSerializer
+from apps.users.serializers.social_serializer import DirectoryUserWithPhotoSerializer
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -185,12 +185,16 @@ class ChatContactsView(APIView):
 
     @extend_schema(
         summary="List users with whom the authenticated user has chatted",
-        responses=DirectoryUserSerializer(many=True),
+        responses=DirectoryUserWithPhotoSerializer(many=True),
         tags=["communications"],
     )
     def get(self, request: Request) -> Response:
         users = CommunicationsService().list_chat_contacts(_authenticated_user(request))
-        return Response(DirectoryUserSerializer(users, many=True).data)
+        return Response(
+            DirectoryUserWithPhotoSerializer(
+                users.select_related("profile"), many=True
+            ).data
+        )
 
 
 class ChatTokenView(APIView):
