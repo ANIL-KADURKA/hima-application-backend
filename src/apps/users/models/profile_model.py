@@ -30,6 +30,17 @@ class UserProfile(TimestampedModel):
         blank=True,
     )
     profile_photo_url = models.TextField(null=True, blank=True)  # noqa: DJ001
+    photo_public_id = models.CharField(max_length=255, blank=True, default="")
+    portrait_mode = models.CharField(
+        max_length=10,
+        choices=[
+            ("photo", "Photo"),
+            ("avatar", "Custom avatar"),
+            ("default", "HIMA default"),
+        ],
+        default="photo",
+    )
+    avatar_config = models.JSONField(null=True, blank=True)
     bio = models.TextField(null=True, blank=True)  # noqa: DJ001
     country_code = models.CharField(max_length=5, null=True, blank=True)  # noqa: DJ001
     interests = models.ManyToManyField(
@@ -41,6 +52,14 @@ class UserProfile(TimestampedModel):
     class Meta(TimestampedModel.Meta):
         abstract = False
         db_table = "user_profiles"
+
+    @property
+    def public_photo_url(self) -> str | None:
+        return self.profile_photo_url if self.portrait_mode == "photo" else None
+
+    @property
+    def public_avatar_config(self) -> dict[str, object] | None:
+        return self.avatar_config if self.portrait_mode == "avatar" else None
 
     def __str__(self) -> str:
         return f"Profile for {self.user.pk}"
