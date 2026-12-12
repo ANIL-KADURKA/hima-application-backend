@@ -287,3 +287,79 @@ def test_caller_join_does_not_answer_a_one_to_one_call() -> None:
     assert call.call_status == CallStatus.ACCEPTED
     assert call.answered_at is not None
     assert call.started_at is not None
+
+
+@pytest.mark.django_db
+def test_inbox_orders_threads_and_marks_only_visible_messages_read() -> None:
+    sender = create_client_user("inbox-sender@example.com")
+    receiver = create_client_user("inbox-receiver@example.com")
+    outsider = create_client_user("inbox-outsider@example.com")
+    send = APIClient()
+    receive = APIClient()
+    authenticate_as(send, sender)
+    authenticate_as(receive, receiver)
+
+    root = "/api/v1/communications/conversations/"
+    direct = send.post(
+        root,
+        {"conversation_type": "one_to_one", "participant_ids": [str(receiver.pk)]},
+        format="json",
+    )
+    group = send.post(
+        root,
+        {
+            "conversation_type": "group",
+            "participant_ids": [str(receiver.pk)],
+            "title": "Weekend",
+        },
+        format="json",
+    )
+    assert direct.status_code == group.status_code == 201
+    direct_id = direct.data["id"]
+    group_id = group.data["id"]
+    older = send.post(
+        f"{root}{direct_id}/messages/", {"message_text": "First"}, format="json"
+    )
+    newer = send.post(
+        f"{root}{direct_id}/messages/", {"message_text": "Latest"}, format="json"
+    )
+    assert older.status_code == newer.status_code == 201
+
+    inbox = receive.get(root)
+    assert inbox.status_code == 200
+    assert [item["id"] for item in inbox.data] == [direct_id, group_id]
+    thread = inbox.data[0]
+    assert thread["participants"][0]["user"]["id"] == str(sender.pk)
+    assert thread["last_message"]["message_text"] == "Latest"
+    assert thread["unread_count"] == 2
+    assert inbox.data[1]["title"] == "Weekend"
+
+    path = f"{root}{direct_id}/read/"
+    assert (
+        receive.post(path, {"message_id": older.data["id"]}, format="json").status_code
+        == 204
+    )
+    assert receive.get(root).data[0]["unread_count"] == 1
+    assert (
+        receive.post(path, {"message_id": newer.data["id"]}, format="json").status_code
+        == 204
+    )
+    assert (
+        receive.post(path, {"message_id": older.data["id"]}, format="json").status_code
+        == 204
+    )
+    assert receive.get(root).data[0]["unread_count"] == 0
+    assert (
+        receive.post(
+            f"{root}{group_id}/read/", {"message_id": newer.data["id"]}, format="json"
+        ).status_code
+        == 404
+    )
+
+    stranger = APIClient()
+    authenticate_as(stranger, outsider)
+    assert stranger.get(root).data == []
+    assert (
+        stranger.post(path, {"message_id": newer.data["id"]}, format="json").status_code
+        == 404
+    )
