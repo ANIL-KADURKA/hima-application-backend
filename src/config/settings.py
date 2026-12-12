@@ -142,6 +142,10 @@ DAILY_WEBHOOK_HMAC_SECRET = os.getenv("DAILY_WEBHOOK_HMAC_SECRET", "")
 DAILY_WEBHOOK_TOLERANCE_SECONDS = int(
     os.getenv("DAILY_WEBHOOK_TOLERANCE_SECONDS", "300")
 )
+CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
+CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "")
+CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")
+
 REST_FRAMEWORK: dict[str, object] = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
@@ -149,6 +153,8 @@ REST_FRAMEWORK: dict[str, object] = {
     "EXCEPTION_HANDLER": "apps.core.exception_handler.api_exception_handler",
     "DEFAULT_THROTTLE_RATES": {
         "communications": "60/min",
+        "profile_portrait_read": "120/min",
+        "profile_portrait_write": "20/hour",
         "daily_webhook": "600/min",
     },
 }
