@@ -23,12 +23,18 @@ class UserProfileSerializer(serializers.ModelSerializer[UserProfile]):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["created_at", "updated_at"]
+        read_only_fields = ["profile_photo_url", "created_at", "updated_at"]
 
 
 class PublicUserProfileSerializer(serializers.ModelSerializer[User]):
     display_name = serializers.SerializerMethodField()
     profile_photo_url = serializers.SerializerMethodField()
+    avatar_config = serializers.JSONField(
+        source="profile.public_avatar_config",
+        read_only=True,
+        allow_null=True,
+        default=None,
+    )
     bio = serializers.SerializerMethodField()
     languages = serializers.SerializerMethodField()
     interests = serializers.SerializerMethodField()
@@ -41,6 +47,7 @@ class PublicUserProfileSerializer(serializers.ModelSerializer[User]):
             "user_name",
             "display_name",
             "profile_photo_url",
+            "avatar_config",
             "bio",
             "languages",
             "interests",
@@ -49,7 +56,7 @@ class PublicUserProfileSerializer(serializers.ModelSerializer[User]):
 
     @staticmethod
     def _profile(user: User) -> UserProfile | None:
-        return UserProfile.objects.filter(user=user).first()
+        return getattr(user, "profile", None)
 
     def get_display_name(self, user: User) -> str | None:
         profile = self._profile(user)
@@ -59,7 +66,7 @@ class PublicUserProfileSerializer(serializers.ModelSerializer[User]):
 
     def get_profile_photo_url(self, user: User) -> str | None:
         profile = self._profile(user)
-        return profile.profile_photo_url if profile is not None else None
+        return profile.public_photo_url if profile is not None else None
 
     def get_bio(self, user: User) -> str | None:
         profile = self._profile(user)

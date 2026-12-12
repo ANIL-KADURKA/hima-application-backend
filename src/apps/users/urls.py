@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.users.views.portrait_view import ProfilePortraitView
 from apps.users.views.social_view import (
     ClientsView,
     CreatorsView,
@@ -24,6 +25,7 @@ from apps.users.views.users_view import (
 urlpatterns = [
     path("me/", UserSelfView.as_view(), name="user-self"),
     path("me/onboarding/", UserOnboardingView.as_view(), name="user-onboarding"),
+    path("me/portrait/", ProfilePortraitView.as_view(), name="profile-portrait"),
     path("me/profile/", UserProfileView.as_view(), name="user-profile"),
     path("me/preferences/", UserPreferencesView.as_view(), name="user-preferences"),
     path("creators/", CreatorsView.as_view(), name="user-creators"),
