@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.communications.models import (
@@ -5,12 +6,14 @@ from apps.communications.models import (
     CallSession,
     CallType,
     Conversation,
+    ConversationParticipant,
     ConversationType,
     LiveStreamSession,
     LiveStreamVisibility,
     Message,
 )
 from apps.users.models import User
+from apps.users.serializers.social_serializer import DirectoryUserWithPhotoSerializer
 
 
 class ConversationCreateSerializer(serializers.Serializer[dict[str, object]]):
@@ -38,6 +41,10 @@ class MessageCreateSerializer(serializers.Serializer[dict[str, object]]):
                 {"message_text": "This field is required for text messages."}
             )
         return attrs
+
+
+class ConversationReadSerializer(serializers.Serializer[dict[str, object]]):
+    message_id = serializers.UUIDField()
 
 
 class CallCreateSerializer(serializers.Serializer[dict[str, object]]):
@@ -83,16 +90,54 @@ class ConversationSerializer(serializers.ModelSerializer[Conversation]):
 
 class MessageSerializer(serializers.ModelSerializer[Message]):
     sender_id = serializers.UUIDField(read_only=True)
+    sender_name = serializers.CharField(
+        source="sender.full_name", read_only=True, allow_null=True
+    )
 
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         model = Message
         fields = [
             "id",
             "sender_id",
+            "sender_name",
             "message_type",
             "message_text",
             "metadata",
             "sent_at",
+        ]
+        read_only_fields = fields
+
+
+class InboxParticipantSerializer(serializers.ModelSerializer[ConversationParticipant]):
+    user = DirectoryUserWithPhotoSerializer(read_only=True)
+
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+        model = ConversationParticipant
+        fields = ["user"]
+
+
+class ConversationInboxSerializer(ConversationSerializer):
+    participants = InboxParticipantSerializer(
+        source="inbox_participants", many=True, read_only=True
+    )
+    last_message = serializers.SerializerMethodField()
+    unread_count = serializers.IntegerField(read_only=True)
+
+    @extend_schema_field(MessageSerializer(allow_null=True))
+    def get_last_message(self, conversation: Conversation) -> dict[str, object] | None:
+        message = conversation.last_message
+        if message is None or message.deleted_at is not None:
+            return None
+        return dict(MessageSerializer(message).data)
+
+    class Meta(ConversationSerializer.Meta):
+        fields = [
+            *ConversationSerializer.Meta.fields,
+            "participants",
+            "photo_url",
+            "last_message",
+            "last_message_at",
+            "unread_count",
         ]
         read_only_fields = fields
 

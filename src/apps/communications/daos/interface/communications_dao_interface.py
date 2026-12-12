@@ -28,6 +28,10 @@ class CommunicationsDAO(Protocol):
 
     def list_messages(self, user: User, conversation_id: UUID) -> QuerySet[Message]: ...
 
+    def mark_conversation_read(
+        self, user: User, conversation_id: UUID, message_id: UUID
+    ) -> None: ...
+
     def create_message(
         self,
         user: User,

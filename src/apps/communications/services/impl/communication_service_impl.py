@@ -64,6 +64,11 @@ class CommunicationsService:
     def list_messages(self, user: User, conversation_id: UUID) -> QuerySet[Message]:
         return self._dao.list_messages(user, conversation_id)
 
+    def mark_conversation_read(
+        self, user: User, conversation_id: UUID, message_id: UUID
+    ) -> None:
+        self._dao.mark_conversation_read(user, conversation_id, message_id)
+
     def create_message(
         self, user: User, conversation_id: UUID, fields: dict[str, object]
     ) -> Message:
