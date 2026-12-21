@@ -16,6 +16,7 @@ from apps.communications.views import (
     ChatContactsView,
     ChatTokenView,
     ConversationMessagesView,
+    ConversationReadView,
     ConversationsView,
     LiveStreamCohostView,
     LiveStreamEndView,
@@ -34,6 +35,11 @@ urlpatterns = [
         "conversations/<uuid:conversation_id>/messages/",
         ConversationMessagesView.as_view(),
         name="conversation-messages",
+    ),
+    path(
+        "conversations/<uuid:conversation_id>/read/",
+        ConversationReadView.as_view(),
+        name="conversation-read",
     ),
     path("calls/", CallsView.as_view(), name="calls"),
     path(

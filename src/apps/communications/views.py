@@ -23,6 +23,8 @@ from apps.communications.serializers import (
     CallSessionSerializer,
     CallStartResponseSerializer,
     ConversationCreateSerializer,
+    ConversationInboxSerializer,
+    ConversationReadSerializer,
     ConversationSerializer,
     LiveStreamCohostSerializer,
     LiveStreamCreateSerializer,
@@ -101,14 +103,14 @@ class ConversationsView(APIView):
 
     @extend_schema(
         summary="List the user's conversations",
-        responses=ConversationSerializer(many=True),
+        responses=ConversationInboxSerializer(many=True),
         tags=["communications"],
     )
     def get(self, request: Request) -> Response:
         conversations: QuerySet[Conversation] = (
             CommunicationsService().list_conversations(_authenticated_user(request))
         )
-        return Response(ConversationSerializer(conversations, many=True).data)
+        return Response(ConversationInboxSerializer(conversations, many=True).data)
 
     @extend_schema(
         summary="Create a direct or group conversation",
@@ -175,6 +177,29 @@ class ConversationMessagesView(APIView):
             message.pk,
         )
         return Response(MessageSerializer(message).data, status=201)
+
+
+class ConversationReadView(APIView):
+    authentication_classes = [SessionTokenAuthentication]
+    permission_classes = [IsAuthenticated, CanUseChat]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "communications"
+
+    @extend_schema(
+        summary="Mark a conversation read through a message",
+        request=ConversationReadSerializer,
+        responses={204: None},
+        tags=["communications"],
+    )
+    def post(self, request: Request, conversation_id: UUID) -> Response:
+        serializer = ConversationReadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        CommunicationsService().mark_conversation_read(
+            _authenticated_user(request),
+            conversation_id,
+            UUID(str(serializer.validated_data["message_id"])),
+        )
+        return Response(status=204)
 
 
 class ChatContactsView(APIView):
