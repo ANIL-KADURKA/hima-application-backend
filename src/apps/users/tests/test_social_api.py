@@ -3,6 +3,7 @@ from uuid import UUID
 
 import pytest
 from rest_framework.test import APIClient
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.users.models import (
     AppLanguage,
@@ -232,6 +233,7 @@ def test_public_profile_and_outgoing_request_cancellation() -> None:
         "user_name": target.user_name,
         "display_name": "Profile Name",
         "profile_photo_url": "https://example.com/avatar.png",
+        "avatar_config": None,
         "bio": "Likes music and quiet places.",
         "languages": ["Telugu"],
         "interests": ["Music"],
@@ -276,7 +278,143 @@ def test_public_profile_without_optional_profile_or_preferences() -> None:
         "user_name": target.user_name,
         "display_name": target.full_name,
         "profile_photo_url": None,
+        "avatar_config": None,
         "bio": None,
         "languages": [],
         "interests": [],
     }
+
+
+@pytest.mark.django_db
+def test_shared_portrait_saves_avatar_and_only_exposes_selected_picture() -> None:
+    client_user = create_role_user("portrait-client@example.com", "CLIENT")
+    creator = create_role_user("portrait-creator@example.com", "CREATOR")
+    client = APIClient()
+    authenticate_as(client, client_user)
+    portrait = "/api/v1/users/me/portrait/"
+    options = {"hair": 33, "skin": 7, "outfit": 8, "accessory": 7, "beard": 5}
+    photo = "https://res.cloudinary.com/test/image/upload/example.jpg"
+    UserProfile.objects.update_or_create(
+        user=client_user, defaults={"profile_photo_url": photo}
+    )
+
+    response = client.patch(
+        portrait,
+        {"user_name": "newname", "portrait_mode": "avatar", "avatar_config": options},
+        format="json",
+    )
+    assert response.status_code == 200
+    assert response.data["avatar_config"] == {**options, "catalog": "client"}
+    assert client.get(portrait).data["photo_url"] == photo
+
+    authenticate_as(client, creator)
+    assert client.get(portrait).data["avatar_catalog"] == "creator"
+    expanded_options = {
+        "hair": 50,
+        "skin": 7,
+        "outfit": 64,
+        "accessory": 9,
+        "beard": 16,
+        "expression": 32,
+    }
+    response = client.patch(
+        portrait, {"avatar_config": expanded_options}, format="json"
+    )
+    assert response.status_code == 200
+    assert response.data["avatar_config"] == {**expanded_options, "catalog": "creator"}
+    public = client.get(f"/api/v1/users/{client_user.pk}/profile/")
+    assert public.data["user_name"] == "newname"
+    assert public.data["profile_photo_url"] is None
+    assert public.data["avatar_config"] == {**options, "catalog": "client"}
+
+
+@pytest.mark.django_db
+def test_portrait_reads_and_updates_have_separate_rate_limits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        ScopedRateThrottle,
+        "THROTTLE_RATES",
+        {"profile_portrait_read": "2/min", "profile_portrait_write": "1/hour"},
+    )
+    user = create_role_user("portrait-throttle@example.com", "CLIENT")
+    client = APIClient()
+    authenticate_as(client, user)
+    portrait = "/api/v1/users/me/portrait/"
+
+    assert client.get(portrait).status_code == 200
+    assert (
+        client.patch(portrait, {"portrait_mode": "default"}, format="json").status_code
+        == 200
+    )
+    assert (
+        client.patch(portrait, {"portrait_mode": "default"}, format="json").status_code
+        == 429
+    )
+    assert client.get(portrait).status_code == 200
+    assert client.get(portrait).status_code == 429
+
+
+@pytest.mark.django_db
+def test_jonna_avatar_is_shared_with_its_seed_and_choices() -> None:
+    user = create_role_user("jonna-client@example.com", "CLIENT")
+    viewer = create_role_user("jonna-creator@example.com", "CREATOR")
+    client = APIClient()
+    authenticate_as(client, user)
+    portrait = "/api/v1/users/me/portrait/"
+    jonna = {
+        "style": "jonna",
+        "seed": "  HIMA  ",
+        "choices": {"hair": "afro", "earrings": "hoop", "facialHair": "none"},
+    }
+
+    response = client.patch(
+        portrait, {"portrait_mode": "avatar", "avatar_config": jonna}, format="json"
+    )
+    assert response.status_code == 200
+    assert response.data["avatar_config"] == {**jonna, "catalog": "client"}
+    invalid = {**jonna, "choices": {"hair": "unknown"}}
+    assert (
+        client.patch(portrait, {"avatar_config": invalid}, format="json").status_code
+        == 400
+    )
+
+    authenticate_as(client, viewer)
+    response = client.get(f"/api/v1/users/{user.pk}/profile/")
+    assert response.data["avatar_config"] == {**jonna, "catalog": "client"}
+
+
+@pytest.mark.django_db
+def test_photo_upload_and_removal_updates_the_shared_profile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    user = create_role_user("portrait-photo@example.com", "CLIENT")
+    client = APIClient()
+    authenticate_as(client, user)
+    portrait = "/api/v1/users/me/portrait/"
+    url = "https://res.cloudinary.com/test/image/upload/new.jpg"
+
+    def upload_photo(_user_id: object, _photo: object) -> tuple[str, str]:
+        return url, "asset"
+
+    monkeypatch.setattr(
+        "apps.users.views.portrait_view.upload_profile_photo", upload_photo
+    )
+
+    response = client.patch(
+        portrait,
+        {
+            "portrait_mode": "photo",
+            "photo": SimpleUploadedFile("profile.jpg", b"mock-jpeg", "image/jpeg"),
+        },
+        format="multipart",
+    )
+    assert response.status_code == 200
+    assert response.data["photo_url"] == url
+    assert response.data["portrait_mode"] == "photo"
+    removed = client.patch(portrait, {"remove_photo": True}, format="json")
+    assert removed.status_code == 200
+    assert removed.data["portrait_mode"] == "default"
+    assert removed.data["photo_url"] is None

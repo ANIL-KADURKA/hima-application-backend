@@ -12,14 +12,25 @@ class DirectoryUserSerializer(serializers.ModelSerializer[User]):
 
 class DirectoryUserWithPhotoSerializer(DirectoryUserSerializer):
     profile_photo_url = serializers.CharField(
-        source="profile.profile_photo_url",
+        source="profile.public_photo_url",
+        read_only=True,
+        allow_null=True,
+        default=None,
+    )
+
+    avatar_config = serializers.JSONField(
+        source="profile.public_avatar_config",
         read_only=True,
         allow_null=True,
         default=None,
     )
 
     class Meta(DirectoryUserSerializer.Meta):
-        fields = [*DirectoryUserSerializer.Meta.fields, "profile_photo_url"]
+        fields = [
+            *DirectoryUserSerializer.Meta.fields,
+            "profile_photo_url",
+            "avatar_config",
+        ]
         read_only_fields = fields
 
 
