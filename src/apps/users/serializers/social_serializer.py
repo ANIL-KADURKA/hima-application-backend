@@ -10,6 +10,19 @@ class DirectoryUserSerializer(serializers.ModelSerializer[User]):
         read_only_fields = fields
 
 
+class DirectoryUserWithPhotoSerializer(DirectoryUserSerializer):
+    profile_photo_url = serializers.CharField(
+        source="profile.profile_photo_url",
+        read_only=True,
+        allow_null=True,
+        default=None,
+    )
+
+    class Meta(DirectoryUserSerializer.Meta):
+        fields = [*DirectoryUserSerializer.Meta.fields, "profile_photo_url"]
+        read_only_fields = fields
+
+
 class FriendRequestCreateSerializer(serializers.Serializer[dict[str, object]]):
     receiver_id = serializers.UUIDField()
 
