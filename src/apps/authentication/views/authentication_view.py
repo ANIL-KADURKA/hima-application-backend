@@ -31,7 +31,12 @@ from apps.authentication.dtos.authentication_dto import (
     SessionCredentials,
     SessionMetadata,
 )
-from apps.authentication.models import AdminCredential, LoginMethod, UserSession
+from apps.authentication.models import (
+    AdminCredential,
+    LoginHistory,
+    LoginMethod,
+    UserSession,
+)
 from apps.authentication.serializers.authentication_serializer import (
     AdminSessionSerializer,
     AdminSignInRequestSerializer,
@@ -381,8 +386,8 @@ class AdminSessionView(APIView):
         if (
             not isinstance(user, User)
             or not isinstance(session, UserSession)
-            or not session.login_history.filter(
-                login_method=LoginMethod.ADMIN_PASSWORD
+            or not LoginHistory.objects.filter(
+                session=session, login_method=LoginMethod.ADMIN_PASSWORD
             ).exists()
         ):
             raise PermissionDenied("Sign in with your admin credentials.")
