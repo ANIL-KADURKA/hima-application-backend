@@ -13,11 +13,13 @@ from rest_framework.exceptions import (
     APIException,
     AuthenticationFailed,
     PermissionDenied,
+    Throttled,
     ValidationError,
 )
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.authentication.authentication import SessionTokenAuthentication
@@ -29,8 +31,10 @@ from apps.authentication.dtos.authentication_dto import (
     SessionCredentials,
     SessionMetadata,
 )
-from apps.authentication.models import UserSession
+from apps.authentication.models import AdminCredential, LoginMethod, UserSession
 from apps.authentication.serializers.authentication_serializer import (
+    AdminSessionSerializer,
+    AdminSignInRequestSerializer,
     RefreshRequestSerializer,
     SignInRequestSerializer,
     TokenResponseSerializer,
@@ -53,8 +57,10 @@ from apps.authentication.services.impl.firebase_identity_verifier_impl import (
 from apps.authentication.services.impl.google_identity_verifier_impl import (
     GoogleIdentityTokenVerifierImpl,
 )
+from apps.authentication.utils.admin_throttle import admin_sign_in_retry_after
 from apps.core.serializers import ErrorResponseSerializer
 from apps.users.models import User
+from apps.users.permissions import IsAdminUser
 from apps.users.serializers.user_serializer import AuthenticatedUserSerializer
 
 logger = logging.getLogger("apps.api")
@@ -364,6 +370,38 @@ class GoogleSignInView(ProviderSignInView):
     provider: AuthProviderName = "google"
 
 
+class AdminSessionView(APIView):
+    authentication_classes = [SessionTokenAuthentication]
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    @extend_schema(responses=AdminSessionSerializer, tags=["admin"])
+    def get(self, request: Request) -> Response:
+        session = request.auth
+        user = request.user
+        if (
+            not isinstance(user, User)
+            or not isinstance(session, UserSession)
+            or not session.login_history.filter(
+                login_method=LoginMethod.ADMIN_PASSWORD
+            ).exists()
+        ):
+            raise PermissionDenied("Sign in with your admin credentials.")
+        credential = AdminCredential.objects.filter(user=user).first()
+        if credential is None:
+            raise PermissionDenied("Admin access is required.")
+        return Response(
+            AdminSessionSerializer(
+                {
+                    "id": str(user.pk),
+                    "full_name": user.full_name,
+                    "email": user.email,
+                    "phone_number": user.phone_number,
+                    "username": credential.username,
+                }
+            ).data
+        )
+
+
 @extend_schema_view(
     post=extend_schema(
         summary="Sign in with Firebase phone authentication",
@@ -375,6 +413,44 @@ class GoogleSignInView(ProviderSignInView):
 )
 class FirebasePhoneSignInView(ProviderSignInView):
     provider: AuthProviderName = "firebase_phone"
+
+
+class InvalidAdminCredentials(APIException):
+    status_code = 401
+    default_code = "invalid_admin_credentials"
+    default_detail = "Incorrect username or password."
+
+
+class AdminPasswordSignInView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "admin_password_sign_in"
+
+    @extend_schema(
+        summary="Sign in as a provisioned admin",
+        request=AdminSignInRequestSerializer,
+        responses={200: TokenResponseSerializer, 401: ErrorResponseSerializer},
+        tags=["admin"],
+    )
+    def post(self, request: Request) -> Response:
+        serializer = AdminSignInRequestSerializer(data=request.data)
+        _validate_serializer(serializer)
+        data = serializer.validated_data
+        retry_after = admin_sign_in_retry_after(data["username"])
+        if retry_after:
+            raise Throttled(wait=retry_after)
+        try:
+            credentials = _authentication_service().sign_in_admin(
+                data["username"],
+                data["password"],
+                _session_metadata(
+                    request, {"device_id": data["device_id"], "platform": "web"}
+                ),
+            )
+        except AccountUnavailable as error:
+            raise InvalidAdminCredentials() from error
+        return _token_response(credentials)
 
 
 class RefreshTokenView(APIView):

@@ -14,15 +14,19 @@ class HasRolePermission(BasePermission):
         del view
         if not isinstance(request.user, User) or not self.permission_code:
             return False
-        return (
-            UserRole.objects.filter(
-                user=request.user,
-                role__is_active=True,
-                role__role_permissions__permission__code=self.permission_code,
-            )
-            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
-            .exists()
+        return has_role_permission(request.user, self.permission_code)
+
+
+def has_role_permission(user: User, permission_code: str) -> bool:
+    return (
+        UserRole.objects.filter(
+            user=user,
+            role__is_active=True,
+            role__role_permissions__permission__code=permission_code,
         )
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
+        .exists()
+    )
 
 
 class IsAdminUser(HasRolePermission):

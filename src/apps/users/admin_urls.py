@@ -3,6 +3,7 @@ from django.urls import path
 from apps.users.views.admin_interest_view import (
     AdminInterestCategoriesView,
     AdminInterestCategoryDetailView,
+    AdminUserInterestCategoriesView,
 )
 from apps.users.views.admin_view import (
     AdminRolesView,
@@ -23,6 +24,11 @@ urlpatterns = [
         name="admin-interest-category-detail",
     ),
     path("users/", AdminUsersView.as_view(), name="admin-users"),
+    path(
+        "users/<uuid:user_id>/interest-categories/",
+        AdminUserInterestCategoriesView.as_view(),
+        name="admin-user-interest-categories",
+    ),
     path(
         "users/<uuid:user_id>/status/",
         AdminUserStatusView.as_view(),

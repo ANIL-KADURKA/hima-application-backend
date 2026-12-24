@@ -8,6 +8,7 @@ from django.db import models
 class LoginMethod(models.TextChoices):
     GOOGLE = "GOOGLE", "Google"
     FIREBASE_PHONE = "FIREBASE_PHONE", "Firebase phone"
+    ADMIN_PASSWORD = "ADMIN_PASSWORD", "Admin password"
     EMAIL_OTP = "EMAIL_OTP", "Email OTP"
 
 
