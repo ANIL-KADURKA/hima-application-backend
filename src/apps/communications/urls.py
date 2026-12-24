@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.communications.admin_pricing_view import AdminCallPricingView
 from apps.communications.admin_views import (
     AdminCommunicationProviderConfigView,
     AdminCommunicationProviderRouteView,
@@ -28,6 +29,9 @@ from apps.communications.views import (
 from apps.communications.webhook_views import DailyWebhookView
 
 urlpatterns = [
+    path(
+        "admin/coin-pricing/", AdminCallPricingView.as_view(), name="admin-coin-pricing"
+    ),
     path("chat/token/", ChatTokenView.as_view(), name="chat-provider-token"),
     path("conversations/", ConversationsView.as_view(), name="conversations"),
     path("chat-contacts/", ChatContactsView.as_view(), name="chat-contacts"),

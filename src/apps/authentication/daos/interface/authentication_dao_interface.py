@@ -1,7 +1,7 @@
 from typing import Protocol
 
 from apps.authentication.dtos.authentication_dto import (
-    AuthProviderName,
+    SessionAuthMethod,
     SessionMetadata,
     VerifiedIdentity,
 )
@@ -21,7 +21,7 @@ class AuthenticationDAO(Protocol):
     def create_session(
         self,
         user: User,
-        provider: AuthProviderName,
+        provider: SessionAuthMethod,
         metadata: SessionMetadata,
     ) -> tuple[UserSession, str]:
         """Create an authenticated session and its first refresh token."""

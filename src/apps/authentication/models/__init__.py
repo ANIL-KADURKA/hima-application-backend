@@ -1,3 +1,4 @@
+from apps.authentication.models.admin_credential_model import AdminCredential
 from apps.authentication.models.auth_challenge_model import (
     AuthChallenge,
     AuthChallengePurpose,
@@ -16,6 +17,7 @@ from apps.authentication.models.refresh_token_model import RefreshToken
 from apps.authentication.models.session_model import SessionStatus, UserSession
 
 __all__ = [
+    "AdminCredential",
     "AuthChallenge",
     "AuthChallengePurpose",
     "AuthChallengeStatus",
