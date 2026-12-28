@@ -25,7 +25,7 @@ from apps.communications.models import (
     LiveStreamVisibility,
     Message,
 )
-from apps.users.models import AccountStatus, User
+from apps.users.models import AccountStatus, User, UserPreferences
 
 
 class DjangoCommunicationsDAO(CommunicationsDAO):
@@ -296,6 +296,19 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             if receiver.pk == user.pk:
                 raise ValidationError({"receiver_id": "You cannot call yourself."})
 
+        availability_field = (
+            "video_calls_enabled"
+            if call_type == CallType.VIDEO
+            else "audio_calls_enabled"
+        )
+        unavailable_users = UserPreferences.objects.filter(
+            **{availability_field: False},
+        ).values("user_id")
+        if receiver is not None and unavailable_users.filter(user=receiver).exists():
+            raise ValidationError(
+                {"receiver_id": "This person is unavailable for this call type."}
+            )
+
         try:
             with transaction.atomic():
                 call = CallSession.objects.create(
@@ -317,7 +330,7 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                         User.objects.filter(
                             conversation_participations__conversation=conversation,
                             conversation_participations__is_active=True,
-                        ).exclude(pk=user.pk)
+                        ).exclude(Q(pk=user.pk) | Q(pk__in=unavailable_users))
                     )
                 CallParticipant.objects.bulk_create(
                     [
@@ -357,7 +370,7 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
     ) -> QuerySet[CallSession]:
         calls = (
             CallSession.objects.filter(participants__user=user)
-            .select_related("caller", "receiver", "conversation")
+            .select_related("caller__profile", "receiver__profile", "conversation")
             .distinct()
         )
         if category == "missed":

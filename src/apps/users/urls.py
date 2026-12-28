@@ -18,6 +18,7 @@ from apps.users.views.social_view import (
     FriendRequestsView,
     FriendsView,
     PublicUserProfileView,
+    RecentCreatorsView,
 )
 from apps.users.views.users_view import (
     UserOnboardingView,
@@ -33,6 +34,7 @@ urlpatterns = [
     path("me/profile/", UserProfileView.as_view(), name="user-profile"),
     path("me/preferences/", UserPreferencesView.as_view(), name="user-preferences"),
     path("creators/", CreatorsView.as_view(), name="user-creators"),
+    path("creators/recent/", RecentCreatorsView.as_view(), name="recent-creators"),
     path("clients/", ClientsView.as_view(), name="user-clients"),
     path(
         "interest-categories/",

@@ -190,6 +190,7 @@ class CallHistorySerializer(serializers.ModelSerializer[CallSession]):
             return "outgoing"
         return "incoming"
 
+    @extend_schema_field(DirectoryUserWithPhotoSerializer(allow_null=True))
     def get_counterparty(self, call: CallSession) -> dict[str, object] | None:
         user = self.context.get("user")
         if not isinstance(user, User) or call.call_mode != "one_to_one":
@@ -197,11 +198,7 @@ class CallHistorySerializer(serializers.ModelSerializer[CallSession]):
         other_user = call.receiver if call.caller.pk == user.pk else call.caller
         if other_user is None:
             return None
-        return {
-            "id": other_user.pk,
-            "full_name": other_user.full_name,
-            "user_name": other_user.user_name,
-        }
+        return dict(DirectoryUserWithPhotoSerializer(other_user).data)
 
 
 class LiveStreamSerializer(serializers.ModelSerializer[LiveStreamSession]):

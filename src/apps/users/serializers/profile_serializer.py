@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.users.models import AppLanguage, InterestCategory, User, UserProfile
+from apps.users.serializers.social_serializer import DirectoryUserWithPhotoSerializer
 
 
 class UserProfileSerializer(serializers.ModelSerializer[UserProfile]):
@@ -32,28 +33,16 @@ class UserProfileSerializer(serializers.ModelSerializer[UserProfile]):
         read_only_fields = ["profile_photo_url", "created_at", "updated_at"]
 
 
-class PublicUserProfileSerializer(serializers.ModelSerializer[User]):
+class PublicUserProfileSerializer(DirectoryUserWithPhotoSerializer):
     display_name = serializers.SerializerMethodField()
-    profile_photo_url = serializers.SerializerMethodField()
-    avatar_config = serializers.JSONField(
-        source="profile.public_avatar_config",
-        read_only=True,
-        allow_null=True,
-        default=None,
-    )
     bio = serializers.SerializerMethodField()
     languages = serializers.SerializerMethodField()
     interests = serializers.SerializerMethodField()
 
-    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
-        model = User
+    class Meta(DirectoryUserWithPhotoSerializer.Meta):
         fields = [
-            "id",
-            "full_name",
-            "user_name",
+            *DirectoryUserWithPhotoSerializer.Meta.fields,
             "display_name",
-            "profile_photo_url",
-            "avatar_config",
             "bio",
             "languages",
             "interests",
@@ -69,10 +58,6 @@ class PublicUserProfileSerializer(serializers.ModelSerializer[User]):
         if profile is not None and profile.display_name:
             return profile.display_name
         return user.full_name
-
-    def get_profile_photo_url(self, user: User) -> str | None:
-        profile = self._profile(user)
-        return profile.public_photo_url if profile is not None else None
 
     def get_bio(self, user: User) -> str | None:
         profile = self._profile(user)

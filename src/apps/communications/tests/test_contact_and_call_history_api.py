@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
 from apps.communications.daos.impl.django_communications_dao import (
@@ -17,7 +18,7 @@ from apps.communications.models import (
     ConversationType,
     Message,
 )
-from apps.users.models import Role, User, UserProfile, UserRole
+from apps.users.models import Friendship, Role, User, UserProfile, UserRole
 
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
@@ -173,10 +174,74 @@ def test_two_users_can_accept_friend_request_and_exchange_chat_messages() -> Non
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("viewer_role", ["CLIENT", "CREATOR"])
+@pytest.mark.parametrize("portrait_mode", ["photo", "avatar", "default"])
+def test_selected_contact_portrait_is_available_to_both_roles(
+    viewer_role: str, portrait_mode: str
+) -> None:
+    viewer = User.create_user(email="photo-viewer@example.com")
+    UserRole.objects.create(user=viewer, role=Role.objects.get(code=viewer_role))
+    contact = create_client_user("photo-contact@example.com")
+    photo_url = "https://example.com/contact.jpg"
+    avatar = {
+        "catalog": "client",
+        "hair": 0,
+        "skin": 0,
+        "outfit": 0,
+        "accessory": 0,
+        "beard": 0,
+    }
+    UserProfile.objects.update_or_create(
+        user=contact,
+        defaults={
+            "portrait_mode": portrait_mode,
+            "profile_photo_url": photo_url,
+            "avatar_config": avatar,
+            "gender": "female",
+        },
+    )
+    low_id, high_id = sorted((viewer.pk, contact.pk), key=str)
+    Friendship.objects.create(user_low_id=low_id, user_high_id=high_id)
+    call = CallSession.objects.create(
+        call_type="audio",
+        call_mode=CallMode.ONE_TO_ONE,
+        call_status=CallStatus.ENDED,
+        caller=contact,
+        receiver=viewer,
+    )
+    CallParticipant.objects.create(
+        call_session=call, user=contact, participant_role="caller"
+    )
+    CallParticipant.objects.create(call_session=call, user=viewer)
+
+    client = APIClient()
+    authenticate_as(client, viewer)
+    friends = client.get("/api/v1/users/friends/")
+    recent = client.get("/api/v1/communications/calls/")
+    profile = client.get(f"/api/v1/users/{contact.pk}/profile/")
+
+    assert friends.status_code == recent.status_code == profile.status_code == 200
+    for portrait in (friends.data[0], recent.data[0]["counterparty"], profile.data):
+        assert portrait["profile_photo_url"] == (
+            photo_url if portrait_mode == "photo" else None
+        )
+        assert portrait["avatar_config"] == (
+            avatar if portrait_mode == "avatar" else None
+        )
+        assert portrait["default_portrait"] == (
+            "female" if portrait_mode == "default" else "neutral"
+        )
+
+
+@pytest.mark.django_db
 def test_call_history_filters_and_recipient_can_mark_call_missed() -> None:
     user = create_client_user("call-user@example.com")
     incoming_user = create_client_user("caller@example.com")
     outgoing_user = create_client_user("callee@example.com")
+    photo_url = "https://example.com/caller.jpg"
+    UserProfile.objects.update_or_create(
+        user=incoming_user, defaults={"profile_photo_url": photo_url}
+    )
     missed_call = CallSession.objects.create(
         call_type="audio",
         call_mode=CallMode.ONE_TO_ONE,
@@ -237,6 +302,7 @@ def test_call_history_filters_and_recipient_can_mark_call_missed() -> None:
     assert missed_response.status_code == 200
     assert missed_response.data["call_status"] == CallStatus.MISSED
     assert str(missed_response.data["counterparty"]["id"]) == str(incoming_user.pk)
+    assert missed_response.data["counterparty"]["profile_photo_url"] == photo_url
 
     rejected_response = client.post(
         f"/api/v1/communications/calls/{rejected_call.pk}/reject/"
@@ -363,3 +429,28 @@ def test_inbox_orders_threads_and_marks_only_visible_messages_read() -> None:
         stranger.post(path, {"message_id": newer.data["id"]}, format="json").status_code
         == 404
     )
+
+
+@pytest.mark.django_db
+def test_call_availability_is_saved_and_applies_by_call_type() -> None:
+    caller = create_client_user("availability-caller@example.com")
+    receiver = create_client_user("availability-receiver@example.com")
+    client = APIClient()
+    authenticate_as(client, receiver)
+
+    response = client.patch(
+        "/api/v1/users/me/preferences/",
+        {"audio_calls_enabled": False},
+        format="json",
+    )
+    assert response.status_code == 200
+    assert response.data["audio_calls_enabled"] is False
+    assert response.data["video_calls_enabled"] is True
+
+    dao = DjangoCommunicationsDAO()
+    with pytest.raises(ValidationError, match="unavailable"):
+        dao.create_call(caller, "audio", receiver.pk, None)
+    assert not CallSession.objects.filter(caller=caller, receiver=receiver).exists()
+
+    call = dao.create_call(caller, "video", receiver.pk, None)
+    assert call.receiver_id == receiver.pk

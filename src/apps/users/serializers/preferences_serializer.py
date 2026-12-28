@@ -10,6 +10,8 @@ class UserPreferencesSerializer(serializers.ModelSerializer[UserPreferences]):
             "language",
             "notification_enabled",
             "sound_enabled",
+            "audio_calls_enabled",
+            "video_calls_enabled",
             "dnd_enabled",
             "dnd_until",
             "created_at",

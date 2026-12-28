@@ -314,3 +314,29 @@ class WalletTransaction(models.Model):
 
     def __str__(self) -> str:
         return f"{self.transaction_type}:{self.amount}"
+
+
+class CreatorEarningsTransaction(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    creator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="earnings_transactions",
+    )
+    amount_paise = models.BigIntegerField()
+    description = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "creator_earnings_transactions"
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["creator", "-created_at"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(amount_paise=0),
+                name="creator_earnings_amount_nonzero",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.description

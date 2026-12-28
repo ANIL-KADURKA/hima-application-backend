@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import AuthenticationFailed, NotFound, ValidationError
@@ -36,6 +36,7 @@ from apps.users.serializers.social_serializer import (
     FriendRequestQuerySerializer,
     FriendRequestSerializer,
     FriendsQuerySerializer,
+    RecentCreatorSerializer,
 )
 
 if TYPE_CHECKING:
@@ -130,6 +131,29 @@ class CreatorsView(APIView):
         )
 
 
+class RecentCreatorsView(APIView):
+    authentication_classes = [SessionTokenAuthentication]
+    permission_classes = [IsAuthenticated, CanDiscoverClients]
+
+    @extend_schema(
+        summary="List recently joined creators",
+        responses=RecentCreatorSerializer(many=True),
+        tags=["users"],
+    )
+    def get(self, request: Request) -> Response:
+        creators = (
+            User.objects.filter(
+                account_status=AccountStatus.ACTIVE,
+                user_roles__in=_role_user_ids("CREATOR"),
+            )
+            .exclude(pk=_authenticated_user(request).pk)
+            .annotate(joined_at=F("user_roles__assigned_at"))
+            .select_related("profile")
+            .order_by("-joined_at", "pk")[:12]
+        )
+        return Response(RecentCreatorSerializer(creators, many=True).data)
+
+
 class ClientsView(APIView):
     authentication_classes = [SessionTokenAuthentication]
     permission_classes = [IsAuthenticated, CanDiscoverClients]
@@ -161,7 +185,7 @@ class FollowersView(APIView):
 
     @extend_schema(
         summary="List accounts following the authenticated user",
-        responses=DirectoryUserSerializer(many=True),
+        responses=DirectoryUserWithPhotoSerializer(many=True),
         tags=["users"],
     )
     def get(self, request: Request) -> Response:
@@ -170,7 +194,11 @@ class FollowersView(APIView):
             following_relationships__followed=user,
             account_status=AccountStatus.ACTIVE,
         ).order_by("full_name", "user_name")
-        return Response(DirectoryUserSerializer(followers, many=True).data)
+        return Response(
+            DirectoryUserWithPhotoSerializer(
+                followers.select_related("profile"), many=True
+            ).data
+        )
 
 
 class FollowingView(APIView):
@@ -179,7 +207,7 @@ class FollowingView(APIView):
 
     @extend_schema(
         summary="List accounts followed by the authenticated user",
-        responses=DirectoryUserSerializer(many=True),
+        responses=DirectoryUserWithPhotoSerializer(many=True),
         tags=["users"],
     )
     def get(self, request: Request) -> Response:
@@ -188,7 +216,11 @@ class FollowingView(APIView):
             follower_relationships__follower=user,
             account_status=AccountStatus.ACTIVE,
         ).order_by("full_name", "user_name")
-        return Response(DirectoryUserSerializer(following, many=True).data)
+        return Response(
+            DirectoryUserWithPhotoSerializer(
+                following.select_related("profile"), many=True
+            ).data
+        )
 
 
 class FriendsView(APIView):
@@ -198,7 +230,7 @@ class FriendsView(APIView):
     @extend_schema(
         summary="List friends, optionally filtered by interest category",
         parameters=[FriendsQuerySerializer],
-        responses=DirectoryUserSerializer(many=True),
+        responses=DirectoryUserWithPhotoSerializer(many=True),
         tags=["users"],
     )
     def get(self, request: Request) -> Response:
@@ -225,7 +257,11 @@ class FriendsView(APIView):
                 profile__interests__is_active=True,
             )
         friends = friends.distinct().order_by("full_name", "user_name")
-        return Response(DirectoryUserSerializer(friends, many=True).data)
+        return Response(
+            DirectoryUserWithPhotoSerializer(
+                friends.select_related("profile"), many=True
+            ).data
+        )
 
 
 class FollowActionView(APIView):
@@ -283,7 +319,9 @@ class FriendRequestsView(APIView):
         query_serializer.is_valid(raise_exception=True)
         filters = query_serializer.validated_data
         direction = filters["direction"]
-        requests = FriendRequest.objects.select_related("sender", "receiver")
+        requests = FriendRequest.objects.select_related(
+            "sender__profile", "receiver__profile"
+        )
         if direction == "incoming":
             requests = requests.filter(receiver=user)
         elif direction == "outgoing":

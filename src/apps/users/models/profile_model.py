@@ -66,6 +66,12 @@ class UserProfile(TimestampedModel):
     def public_avatar_config(self) -> dict[str, object] | None:
         return self.avatar_config if self.portrait_mode == "avatar" else None
 
+    @property
+    def public_default_portrait(self) -> str:
+        if self.public_photo_url or self.public_avatar_config:
+            return "neutral"
+        return "female" if self.gender == Gender.FEMALE else "male"
+
     def __str__(self) -> str:
         return f"Profile for {self.user.pk}"
 
@@ -86,6 +92,8 @@ class UserPreferences(TimestampedModel):
     )
     notification_enabled = models.BooleanField(default=True)
     sound_enabled = models.BooleanField(default=True)
+    audio_calls_enabled = models.BooleanField(default=True)
+    video_calls_enabled = models.BooleanField(default=True)
     dnd_enabled = models.BooleanField(default=False)
     dnd_until = models.DateTimeField(null=True, blank=True)
 
