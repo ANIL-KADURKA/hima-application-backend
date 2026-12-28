@@ -11,6 +11,8 @@ class DirectoryUserSerializer(serializers.ModelSerializer[User]):
 
 
 class DirectoryUserWithPhotoSerializer(DirectoryUserSerializer):
+    display_name = serializers.SerializerMethodField()
+
     profile_photo_url = serializers.CharField(
         source="profile.public_photo_url",
         read_only=True,
@@ -36,11 +38,18 @@ class DirectoryUserWithPhotoSerializer(DirectoryUserSerializer):
     class Meta(DirectoryUserSerializer.Meta):
         fields = [
             *DirectoryUserSerializer.Meta.fields,
+            "display_name",
             "profile_photo_url",
             "avatar_config",
             "default_portrait",
         ]
         read_only_fields = fields
+
+    def get_display_name(self, user: User) -> str | None:
+        profile = getattr(user, "profile", None)
+        if profile is not None and profile.display_name:
+            return profile.display_name
+        return user.full_name
 
 
 class RecentCreatorSerializer(DirectoryUserWithPhotoSerializer):

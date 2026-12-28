@@ -195,6 +195,7 @@ def test_selected_contact_portrait_is_available_to_both_roles(
         user=contact,
         defaults={
             "portrait_mode": portrait_mode,
+            "display_name": "Public Contact Name",
             "profile_photo_url": photo_url,
             "avatar_config": avatar,
             "gender": "female",
@@ -222,6 +223,7 @@ def test_selected_contact_portrait_is_available_to_both_roles(
 
     assert friends.status_code == recent.status_code == profile.status_code == 200
     for portrait in (friends.data[0], recent.data[0]["counterparty"], profile.data):
+        assert portrait["display_name"] == "Public Contact Name"
         assert portrait["profile_photo_url"] == (
             photo_url if portrait_mode == "photo" else None
         )

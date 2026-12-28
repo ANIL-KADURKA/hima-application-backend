@@ -7,6 +7,10 @@ from apps.communications.models.call_model import (
     CallType,
 )
 from apps.communications.models.call_pricing_model import CallPricing
+from apps.communications.models.contact_block_model import (
+    ContactBlock,
+    ContactBlockScope,
+)
 from apps.communications.models.conversation_model import (
     Conversation,
     ConversationParticipant,
@@ -57,6 +61,8 @@ __all__ = [
     "CommunicationProviderEvent",
     "CommunicationProviderIdentity",
     "CommunicationProviderRoute",
+    "ContactBlock",
+    "ContactBlockScope",
     "Conversation",
     "ConversationParticipant",
     "ConversationType",

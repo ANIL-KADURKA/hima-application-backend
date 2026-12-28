@@ -34,7 +34,6 @@ class UserProfileSerializer(serializers.ModelSerializer[UserProfile]):
 
 
 class PublicUserProfileSerializer(DirectoryUserWithPhotoSerializer):
-    display_name = serializers.SerializerMethodField()
     bio = serializers.SerializerMethodField()
     languages = serializers.SerializerMethodField()
     interests = serializers.SerializerMethodField()
@@ -42,7 +41,6 @@ class PublicUserProfileSerializer(DirectoryUserWithPhotoSerializer):
     class Meta(DirectoryUserWithPhotoSerializer.Meta):
         fields = [
             *DirectoryUserWithPhotoSerializer.Meta.fields,
-            "display_name",
             "bio",
             "languages",
             "interests",
@@ -52,12 +50,6 @@ class PublicUserProfileSerializer(DirectoryUserWithPhotoSerializer):
     @staticmethod
     def _profile(user: User) -> UserProfile | None:
         return getattr(user, "profile", None)
-
-    def get_display_name(self, user: User) -> str | None:
-        profile = self._profile(user)
-        if profile is not None and profile.display_name:
-            return profile.display_name
-        return user.full_name
 
     def get_bio(self, user: User) -> str | None:
         profile = self._profile(user)
