@@ -1,4 +1,4 @@
-"""WSGI config for the HIMA backend."""
+"""WSGI config for the KANYA backend."""
 
 import os
 

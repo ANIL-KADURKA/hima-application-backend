@@ -1,0 +1,1 @@
+"""KANYA application backend package."""

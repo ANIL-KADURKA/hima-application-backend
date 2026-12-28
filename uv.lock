@@ -919,7 +919,7 @@ wheels = [
 ]
 
 [[package]]
-name = "hima-application-backend"
+name = "kanya-application-backend"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

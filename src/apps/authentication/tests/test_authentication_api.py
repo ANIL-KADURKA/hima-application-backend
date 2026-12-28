@@ -24,9 +24,9 @@ class SuccessfulAuthenticationService:
         self.referral_code = referral_code
         return SessionCredentials(
             user_id=str(uuid4()),
-            email="hima@example.com",
+            email="kanya@example.com",
             phone_number=None,
-            full_name="Hima User",
+            full_name="Kanya User",
             session_id=str(uuid4()),
             access_token="signed-access",
             refresh_token="opaque-refresh",
@@ -46,7 +46,7 @@ class RejectedAuthenticationService:
         raise InvalidProviderToken("The provider token is invalid.")
 
 
-def test_google_endpoint_returns_hima_session_tokens(
+def test_google_endpoint_returns_kanya_session_tokens(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     client = APIClient()
@@ -71,7 +71,7 @@ def test_google_endpoint_returns_hima_session_tokens(
     assert response.status_code == 200
     assert response.data["token_type"] == "Bearer"
     assert response.data["refresh_token"] == "opaque-refresh"
-    assert response.data["user"]["email"] == "hima@example.com"
+    assert response.data["user"]["email"] == "kanya@example.com"
     assert "Authentication request received" in caplog.text
     assert "Request payload received" in caplog.text
     assert "fields=('id_token', 'device_id', 'platform')" in caplog.text

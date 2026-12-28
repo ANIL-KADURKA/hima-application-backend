@@ -369,7 +369,7 @@ def test_jonna_avatar_is_shared_with_its_seed_and_choices() -> None:
     portrait = "/api/v1/users/me/portrait/"
     jonna = {
         "style": "jonna",
-        "seed": "  HIMA  ",
+        "seed": "  KANYA  ",
         "choices": {"hair": "afro", "earrings": "hoop", "facialHair": "none"},
     }
 

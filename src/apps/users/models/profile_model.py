@@ -36,7 +36,7 @@ class UserProfile(TimestampedModel):
         choices=[
             ("photo", "Photo"),
             ("avatar", "Custom avatar"),
-            ("default", "HIMA default"),
+            ("default", "KANYA default"),
         ],
         default="photo",
     )

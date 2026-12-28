@@ -32,7 +32,7 @@ class UserSelfView(APIView):
     @extend_schema(
         summary="Get the authenticated user",
         description=(
-            "Return the account associated with the supplied HIMA bearer token."
+            "Return the account associated with the supplied KANYA bearer token."
         ),
         responses={
             200: UserSelfSerializer,

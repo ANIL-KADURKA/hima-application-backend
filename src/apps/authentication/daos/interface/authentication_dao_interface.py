@@ -15,7 +15,7 @@ class AuthenticationDAO(Protocol):
         identity: VerifiedIdentity,
         referral_code: str | None = None,
     ) -> User:
-        """Find or create the HIMA user associated with a verified identity."""
+        """Find or create the KANYA user associated with a verified identity."""
         ...
 
     def create_session(

@@ -163,7 +163,7 @@ class DailyProvider:
 
     def create_chat_token(self, *, app_id: str, secret: str, account: str) -> str:
         del app_id, secret, account
-        raise DailyProviderUnavailable("Daily does not provide HIMA chat tokens.")
+        raise DailyProviderUnavailable("Daily does not provide KANYA chat tokens.")
 
     @staticmethod
     def _request(

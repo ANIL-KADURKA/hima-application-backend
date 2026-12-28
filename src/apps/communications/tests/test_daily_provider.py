@@ -70,7 +70,7 @@ def test_daily_creates_private_room_and_room_bound_audience_token(
     responses = [
         FakeResponse(
             200,
-            {"name": "room-1", "url": "https://hima.daily.co/room-1"},
+            {"name": "room-1", "url": "https://kanya.daily.co/room-1"},
         ),
         FakeResponse(200, {"token": "meeting-token"}),
         FakeResponse(200, {"token": "host-token"}),
@@ -89,14 +89,14 @@ def test_daily_creates_private_room_and_room_bound_audience_token(
     expires_at = datetime.now(UTC) + timedelta(minutes=10)
 
     room = provider.create_room(
-        app_id="hima.daily.co",
+        app_id="kanya.daily.co",
         secret="daily-api-key",
         room_name="room-1",
         expires_at=expires_at,
         max_participants=20,
     )
     token = provider.create_meeting_token(
-        app_id="hima.daily.co",
+        app_id="kanya.daily.co",
         secret="daily-api-key",
         room_name=room.external_room_id,
         account="user-1",
@@ -107,7 +107,7 @@ def test_daily_creates_private_room_and_room_bound_audience_token(
         expires_at=expires_at,
     )
     host_token = provider.create_meeting_token(
-        app_id="hima.daily.co",
+        app_id="kanya.daily.co",
         secret="daily-api-key",
         room_name=room.external_room_id,
         account="host-1",
@@ -118,7 +118,7 @@ def test_daily_creates_private_room_and_room_bound_audience_token(
         expires_at=expires_at,
     )
 
-    assert room.room_url == "https://hima.daily.co/room-1"
+    assert room.room_url == "https://kanya.daily.co/room-1"
     assert token == "meeting-token"
     assert host_token == "host-token"
     room_request = cast("dict[str, object]", requests[0]["json"])
@@ -168,7 +168,7 @@ def test_daily_rate_limit_is_reported_without_provider_response_details(
 
     with pytest.raises(DailyRateLimitError) as error:
         DailyProvider().create_room(
-            app_id="hima.daily.co",
+            app_id="kanya.daily.co",
             secret="daily-api-key",
             room_name="room-2",
             expires_at=datetime.now(UTC) + timedelta(minutes=10),

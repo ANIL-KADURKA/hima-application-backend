@@ -64,7 +64,7 @@ class TokenResponseSerializer(serializers.Serializer[dict[str, object]]):
     token_type = serializers.CharField(help_text="Authorization scheme: Bearer.")
     access_token = serializers.CharField(
         help_text=(
-            "Short-lived HIMA access token; send in the Authorization header "
+            "Short-lived KANYA access token; send in the Authorization header "
             "as a Bearer token."
         )
     )

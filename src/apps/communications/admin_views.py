@@ -63,7 +63,7 @@ class AdminCommunicationProvidersView(APIView):
     )
     def get(self, request: Request) -> Response:
         del request
-        environment = settings.HIMA_ENVIRONMENT
+        environment = settings.KANYA_ENVIRONMENT
         providers = CommunicationProvider.objects.order_by("code")
         configs = {
             config.provider.pk: config
@@ -152,7 +152,7 @@ class AdminCommunicationProviderConfigView(APIView):
             )
         config, _ = CommunicationProviderConfig.objects.update_or_create(
             provider=provider,
-            environment=settings.HIMA_ENVIRONMENT,
+            environment=settings.KANYA_ENVIRONMENT,
             defaults={
                 "app_identifier": app_identifier,
                 "secret_reference": serializer.validated_data["secret_reference"],
@@ -164,7 +164,7 @@ class AdminCommunicationProviderConfigView(APIView):
             "provider=%s environment=%s",
             admin.pk,
             provider.code,
-            settings.HIMA_ENVIRONMENT,
+            settings.KANYA_ENVIRONMENT,
         )
         return Response(
             {
@@ -217,7 +217,7 @@ class AdminCommunicationProviderRouteView(APIView):
         ):
             raise NotFound("Provider is not configured.")
         route, _ = CommunicationProviderRoute.objects.update_or_create(
-            environment=settings.HIMA_ENVIRONMENT,
+            environment=settings.KANYA_ENVIRONMENT,
             capability=capability,
             defaults={
                 "provider": provider,

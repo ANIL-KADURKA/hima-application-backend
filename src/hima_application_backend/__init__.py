@@ -1,1 +1,0 @@
-"""HIMA application backend package."""

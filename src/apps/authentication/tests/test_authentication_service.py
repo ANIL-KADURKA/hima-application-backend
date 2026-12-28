@@ -71,14 +71,14 @@ class FakeDAO:
 
 
 @override_settings(ACCESS_TOKEN_TTL_SECONDS=300)
-def test_sign_in_issues_hima_tokens_after_provider_verification() -> None:
+def test_sign_in_issues_kanya_tokens_after_provider_verification() -> None:
     identity = VerifiedIdentity(
         provider="google",
         provider_user_id="google-subject",
-        email="hima@example.com",
+        email="kanya@example.com",
         email_verified=True,
     )
-    user = User(id=uuid.uuid4(), email="hima@example.com", full_name="Hima User")
+    user = User(id=uuid.uuid4(), email="kanya@example.com", full_name="Kanya User")
     session_id = uuid.uuid4()
     dao = FakeDAO(user, session_id)
     service = AuthenticationServiceImpl(
@@ -119,7 +119,7 @@ def test_sign_in_issues_hima_tokens_after_provider_verification() -> None:
 
 
 def test_refresh_rejects_unrecognized_token() -> None:
-    user = User(id=uuid.uuid4(), email="hima@example.com")
+    user = User(id=uuid.uuid4(), email="kanya@example.com")
     dao = FakeDAO(user, uuid.uuid4())
     service = AuthenticationServiceImpl(
         dao=dao,

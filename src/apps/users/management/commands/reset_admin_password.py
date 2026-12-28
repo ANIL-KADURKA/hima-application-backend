@@ -9,7 +9,7 @@ from apps.authentication.utils.admin_passwords import prompt_password_hash
 
 
 class Command(BaseCommand):
-    help = "Reset a provisioned admin password and revoke their active HIMA sessions."
+    help = "Reset a provisioned admin password and revoke their active KANYA sessions."
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--username", required=True)

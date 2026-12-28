@@ -17,15 +17,15 @@ PASSWORD = "an admin test passphrase"
 @pytest.mark.django_db
 def test_admin_login_requires_seeded_credentials_and_current_role() -> None:
     client = APIClient()
-    data = {"username": "Hima.Admin", "password": PASSWORD, "device_id": "browser"}
+    data = {"username": "Kanya.Admin", "password": PASSWORD, "device_id": "browser"}
     assert client.post(LOGIN, data, format="json").status_code == 401
     assert not UserSession.objects.exists()
 
     with patch(
         "apps.authentication.utils.admin_passwords.getpass", return_value=PASSWORD
     ):
-        call_command("seed_admin", username="hima.admin", verbosity=0)
-    credential = AdminCredential.objects.get(username="hima.admin")
+        call_command("seed_admin", username="kanya.admin", verbosity=0)
+    credential = AdminCredential.objects.get(username="kanya.admin")
     assert credential.password_hash != PASSWORD
     assert check_password(PASSWORD, credential.password_hash)
 
@@ -36,7 +36,7 @@ def test_admin_login_requires_seeded_credentials_and_current_role() -> None:
     response = client.post(LOGIN, data, format="json")
     assert response.status_code == 200
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access_token']}")
-    assert client.get(SESSION).data["username"] == "hima.admin"
+    assert client.get(SESSION).data["username"] == "kanya.admin"
 
     assert client.post("/api/v1/auth/logout/").status_code == 204
     assert client.get(SESSION).status_code == 401

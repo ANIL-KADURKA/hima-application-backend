@@ -173,7 +173,7 @@ class CommunicationProviderService:
             route = (
                 CommunicationProviderRoute.objects.select_related("provider")
                 .filter(
-                    environment=settings.HIMA_ENVIRONMENT,
+                    environment=settings.KANYA_ENVIRONMENT,
                     capability=capability,
                     is_enabled=True,
                     provider__is_active=True,
@@ -191,7 +191,7 @@ class CommunicationProviderService:
         config = CommunicationProviderConfig.objects.filter(
             provider__code=provider_code,
             provider__is_active=True,
-            environment=settings.HIMA_ENVIRONMENT,
+            environment=settings.KANYA_ENVIRONMENT,
             is_active=True,
         ).first()
         if config is None:

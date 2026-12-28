@@ -138,10 +138,10 @@ def _validate_serializer[SerializerData](
 
 
 _TOKEN_RESPONSE_EXAMPLE = OpenApiExample(
-    "HIMA session tokens",
+    "KANYA session tokens",
     value={
         "token_type": "Bearer",  # nosec B105
-        "access_token": "<hima-access-token>",  # nosec B105
+        "access_token": "<kanya-access-token>",  # nosec B105
         "refresh_token": "<one-time-refresh-token>",  # nosec B105
         "expires_in": 900,
         "session_id": "2f9f136c-558b-4c1c-9947-bc490dd8e813",
@@ -196,7 +196,7 @@ class SessionTokenAuthenticationScheme(OpenApiAuthenticationExtension):  # type:
         return {
             "type": "http",
             "scheme": "bearer",
-            "bearerFormat": "HIMA access token",
+            "bearerFormat": "KANYA access token",
         }
 
 
@@ -263,7 +263,7 @@ class ProviderSignInView(APIView):
     @extend_schema(
         summary="Sign in with an identity provider",
         description=(
-            "Exchange a Google or Firebase ID token for a HIMA access token and "
+            "Exchange a Google or Firebase ID token for a KANYA access token and "
             "refresh token. Firebase phone OTP is completed by the client; send "
             "the resulting Firebase ID token here, not the SMS code. The refresh "
             "token is single-use and must be replaced after each successful refresh."
@@ -281,7 +281,7 @@ class ProviderSignInView(APIView):
             ),
             403: OpenApiResponse(
                 response=ErrorResponseSerializer,
-                description="The HIMA account is inactive or unavailable.",
+                description="The KANYA account is inactive or unavailable.",
             ),
             409: OpenApiResponse(
                 response=ErrorResponseSerializer,
@@ -367,7 +367,7 @@ class ProviderSignInView(APIView):
         summary="Sign in with Google",
         description=(
             "Verify a Google ID token whose audience matches GOOGLE_CLIENT_ID, "
-            "then create a HIMA session."
+            "then create a KANYA session."
         ),
     )
 )
@@ -412,7 +412,7 @@ class AdminSessionView(APIView):
         summary="Sign in with Firebase phone authentication",
         description=(
             "Verify the Firebase ID token issued after the client completes "
-            "Firebase SMS/OTP sign-in, then create a HIMA session."
+            "Firebase SMS/OTP sign-in, then create a KANYA session."
         ),
     )
 )
@@ -463,7 +463,7 @@ class RefreshTokenView(APIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
-        summary="Rotate a HIMA refresh token",
+        summary="Rotate a KANYA refresh token",
         description=(
             "Exchange a valid refresh token for a new access token and a new "
             "single-use refresh token. The submitted refresh token is invalidated."
@@ -523,7 +523,7 @@ class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        summary="Revoke the current HIMA session",
+        summary="Revoke the current KANYA session",
         description="Revoke the session associated with the supplied bearer token.",
         request=None,
         responses={
@@ -542,7 +542,7 @@ class LogoutView(APIView):
     def post(self, request: Request) -> Response:
         session = request.auth
         if not isinstance(session, UserSession):
-            raise AuthenticationFailed("A valid HIMA session is required.")
+            raise AuthenticationFailed("A valid KANYA session is required.")
         user = request.user
         if not isinstance(user, User):
             raise AuthenticationFailed("Authentication is required.")

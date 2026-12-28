@@ -12,13 +12,13 @@ from apps.authentication.services.impl.google_identity_verifier_impl import (
 )
 
 
-@override_settings(GOOGLE_CLIENT_ID="hima-google-client")
+@override_settings(GOOGLE_CLIENT_ID="kanya-google-client")
 def test_google_verifier_checks_audience_and_reads_verified_subject() -> None:
     claims = {
         "sub": "google-subject",
         "email": "User@Example.com",
         "email_verified": True,
-        "name": "Hima User",
+        "name": "Kanya User",
     }
     with patch(
         "apps.authentication.services.impl.google_identity_verifier_impl.id_token."
@@ -32,12 +32,12 @@ def test_google_verifier_checks_audience_and_reads_verified_subject() -> None:
     assert identity.email == "User@Example.com"
     assert identity.email_verified is True
     verify_token.assert_called_once()
-    assert verify_token.call_args.kwargs["audience"] == "hima-google-client"
+    assert verify_token.call_args.kwargs["audience"] == "kanya-google-client"
 
 
 def test_google_verifier_rejects_missing_email() -> None:
     with (
-        override_settings(GOOGLE_CLIENT_ID="hima-google-client"),
+        override_settings(GOOGLE_CLIENT_ID="kanya-google-client"),
         patch(
             "apps.authentication.services.impl.google_identity_verifier_impl.id_token."
             "verify_oauth2_token",
@@ -48,7 +48,7 @@ def test_google_verifier_rejects_missing_email() -> None:
         GoogleIdentityTokenVerifierImpl().verify("google-id-token")
 
 
-@override_settings(FIREBASE_PROJECT_ID="hima-firebase-project")
+@override_settings(FIREBASE_PROJECT_ID="kanya-firebase-project")
 def test_firebase_verifier_requires_verified_phone_claim() -> None:
     with (
         patch(
@@ -66,7 +66,7 @@ def test_firebase_verifier_requires_verified_phone_claim() -> None:
         FirebaseIdentityTokenVerifierImpl().verify("firebase-id-token")
 
 
-@override_settings(FIREBASE_PROJECT_ID="hima-firebase-project")
+@override_settings(FIREBASE_PROJECT_ID="kanya-firebase-project")
 def test_firebase_verifier_maps_uid_and_phone_claims() -> None:
     with (
         patch(
