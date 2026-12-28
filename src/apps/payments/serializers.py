@@ -63,7 +63,8 @@ class CoinPurchaseSerializer(serializers.ModelSerializer[CoinPurchase]):
         if obj.order is None:
             return None
         return next(
-            (attempt for attempt in obj.order.attempts.all() if attempt.status == "success"),
+            (attempt for attempt in obj.order.attempts.all() 
+             if attempt.status == "success"),
             None,
         )
 
