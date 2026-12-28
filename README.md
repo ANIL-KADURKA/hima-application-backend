@@ -1,4 +1,4 @@
-# HIMA application backend
+# KANYA application backend
 
 Typed Django REST Framework backend managed with [`uv`](https://docs.astral.sh/uv/)
 and PostgreSQL.
@@ -11,10 +11,10 @@ dependencies:
 ```shell
 uv sync
 cp .env.example .env
-docker run --name hima-postgres \
-  -e POSTGRES_DB=hima \
-  -e POSTGRES_USER=hima \
-  -e POSTGRES_PASSWORD=hima \
+docker run --name kanya-postgres \
+  -e POSTGRES_DB=kanya \
+  -e POSTGRES_USER=kanya \
+  -e POSTGRES_PASSWORD=kanya \
   -p 5432:5432 \
   -d postgres:16
 uv run python src/manage.py migrate
@@ -25,7 +25,7 @@ The Django settings load `.env` automatically. Environment variables already
 exported by the shell or CI take precedence over values in `.env`.
 
 The PostgreSQL container is only needed once; start it again with
-`docker start hima-postgres` on subsequent runs.
+`docker start kanya-postgres` on subsequent runs.
 
 The health endpoint is available at `GET /api/v1/health/`.
 
@@ -91,9 +91,9 @@ PostgreSQL database. Start it after PostgreSQL is running:
 pgweb \
   --host localhost \
   --port 5432 \
-  --user hima \
-  --pass hima \
-  --db hima \
+  --user kanya \
+  --pass kanya \
+  --db kanya \
   --listen 1234
 ```
 
@@ -138,7 +138,7 @@ deployment, provide credentials through `GOOGLE_APPLICATION_CREDENTIALS` or the
 platform's workload identity. Do not commit provider credentials.
 
 Both sign-in endpoints require `id_token` and `device_id`; `device_name`,
-`platform`, and `app_version` are optional. The API returns a short-lived HIMA
+`platform`, and `app_version` are optional. The API returns a short-lived KANYA
 bearer access token and a one-time opaque refresh token. Refresh tokens are
 stored only as keyed hashes, rotated at `POST /api/v1/auth/refresh/`, and reuse
 of an old token revokes its session. Revoke the current session with
@@ -172,7 +172,7 @@ the deployment shell:
 uv run python src/manage.py grant_admin_role --email admin@example.com
 ```
 
-Admin endpoints require a valid HIMA bearer token and the relevant role
+Admin endpoints require a valid KANYA bearer token and the relevant role
 permission:
 
 - `GET /api/v1/admin/users/` and `POST /api/v1/admin/users/{id}/status/`
@@ -189,10 +189,10 @@ authenticate or use existing access tokens.
 
 ### Chat, calls, live streams, and Agora
 
-HIMA stores conversations, group participants, messages, call sessions, and
+KANYA stores conversations, group participants, messages, call sessions, and
 live-stream sessions. The communication provider interface is separate from
 these records so a provider adapter and the active route can be replaced
-without changing the HIMA domain models.
+without changing the KANYA domain models.
 
 Available endpoints include:
 
@@ -217,7 +217,7 @@ Call and live-stream creation accept an optional `Idempotency-Key` header
 (1-128 characters) so clients can safely retry a creation request without
 creating another provider room.
 
-Agora remains installed and remains the seeded default route. HIMA chat stays
+Agora remains installed and remains the seeded default route. KANYA chat stays
 provider-independent and its existing Agora Chat token endpoint is unchanged.
 Daily is an additional adapter for audio/video calls, group calls, and
 interactive live rooms. Routes select one provider per capability and
@@ -232,7 +232,7 @@ Optional controls are `DAILY_API_BASE_URL`, `DAILY_HTTP_TIMEOUT_SECONDS`,
 `{"domain":"<your Daily domain>"}` (or omit `domain` to use `DAILY_DOMAIN`).
 The API key is resolved only from the environment and is never returned or
 stored in PostgreSQL. Daily rooms are private, expire, start with audio/video
-off, and have Daily room chat disabled; HIMA conversations remain the chat
+off, and have Daily room chat disabled; KANYA conversations remain the chat
 system. Hosts receive elevated room permissions; co-hosts and audience members
 receive separate permissions, with audience publishing disabled.
 
@@ -245,8 +245,8 @@ never accepted or stored by the API. Switch a supported capability with
 /api/v1/communications/admin/providers/routes/{capability}/` and
 `{"provider_code":"daily","is_enabled":true}` or
 `{"provider_code":"agora","is_enabled":true}`. Daily supports the `audio`,
-`video`, and `live_stream` routes; `chat` remains Agora/HIMA-only. Set
-`HIMA_ENVIRONMENT` to match the deployment; development routes are seeded for
+`video`, and `live_stream` routes; `chat` remains Agora/KANYA-only. Set
+`KANYA_ENVIRONMENT` to match the deployment; development routes are seeded for
 Agora, so Daily must be configured and selected explicitly.
 
 Register `POST /api/v1/communications/webhooks/daily/` as a Daily webhook and
@@ -254,7 +254,7 @@ set `DAILY_WEBHOOK_HMAC_SECRET` to the webhook's Base64 HMAC secret. The handler
 verifies `X-Webhook-Signature` and `X-Webhook-Timestamp`, rejects stale
 deliveries, and deduplicates Daily participant events by event type and
 participant session ID. It stores verified webhook events for audit and updates
-matching HIMA call/stream lifecycle records. Subscribe to `meeting.started`,
+matching KANYA call/stream lifecycle records. Subscribe to `meeting.started`,
 `meeting.ended`, `participant.joined`, and `participant.left` at minimum.
 
 Daily rooms here are interactive meeting rooms. HLS/RTMP broadcasting is not
@@ -281,7 +281,7 @@ Interactive API documentation is available at:
 
 Swagger documents the health check, authentication, user, admin, and
 communication endpoints. Use the **Authorize** control in Swagger UI to enter
-a HIMA access token for endpoints marked as requiring bearer authentication.
+a KANYA access token for endpoints marked as requiring bearer authentication.
 
 API errors use the same JSON envelope:
 
@@ -314,7 +314,7 @@ uv run mypy src
 uv run pytest
 uv run coverage run -m pytest
 uv run python src/manage.py check
-uv run python src/manage.py spectacular --file /tmp/hima-openapi.yaml --validate
+uv run python src/manage.py spectacular --file /tmp/kanya-openapi.yaml --validate
 uv run bandit -c pyproject.toml -r src
 uv run pip-audit
 uv run pre-commit run --all-files

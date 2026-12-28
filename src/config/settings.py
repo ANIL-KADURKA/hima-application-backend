@@ -1,4 +1,4 @@
-"""Django settings for the HIMA backend."""
+"""Django settings for the KANYA backend."""
 
 import os
 from pathlib import Path
@@ -99,9 +99,9 @@ elif not DEBUG:
 else:
     database_config = {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("POSTGRES_DB", "hima"),
-        "USER": os.getenv("POSTGRES_USER", "hima"),
-        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "hima"),
+        "NAME": os.getenv("POSTGRES_DB", "kanya"),
+        "USER": os.getenv("POSTGRES_USER", "kanya"),
+        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "kanya"),
         "HOST": os.getenv("POSTGRES_HOST", "localhost"),
         "PORT": os.getenv("POSTGRES_PORT", "5432"),
         "CONN_MAX_AGE": 60,
@@ -127,7 +127,9 @@ ACCESS_TOKEN_TTL_SECONDS = int(os.getenv("ACCESS_TOKEN_TTL_SECONDS", "900"))
 REFRESH_TOKEN_TTL_SECONDS = int(os.getenv("REFRESH_TOKEN_TTL_SECONDS", "2592000"))
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "")
-HIMA_ENVIRONMENT = os.getenv("HIMA_ENVIRONMENT", "development")
+KANYA_ENVIRONMENT = os.getenv(
+    "KANYA_ENVIRONMENT", os.getenv("HIMA_ENVIRONMENT", "development")
+)
 AGORA_APP_CERTIFICATE = os.getenv("AGORA_APP_CERTIFICATE", "")
 AGORA_TOKEN_TTL_SECONDS = int(os.getenv("AGORA_TOKEN_TTL_SECONDS", "3600"))
 DAILY_API_KEY = os.getenv("DAILY_API_KEY", "")
@@ -197,8 +199,8 @@ LOGGING: dict[str, object] = {
     },
 }
 SPECTACULAR_SETTINGS: dict[str, object] = {
-    "TITLE": "HIMA Application API",
-    "DESCRIPTION": "REST API for the HIMA application backend.",
+    "TITLE": "KANYA Application API",
+    "DESCRIPTION": "REST API for the KANYA application backend.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {

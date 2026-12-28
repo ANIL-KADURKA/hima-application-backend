@@ -13,7 +13,7 @@ services:
         generateValue: true
       - key: DJANGO_DEBUG
         value: "false"
-      - key: HIMA_ENVIRONMENT
+      - key: KANYA_ENVIRONMENT
         value: production
       - key: DATABASE_URL
         sync: false

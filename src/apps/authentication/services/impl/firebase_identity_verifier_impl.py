@@ -13,7 +13,7 @@ from apps.authentication.services.impl.identity_claims import (
     normalize_claims,
 )
 
-_FIREBASE_APP_NAME = "hima"
+_FIREBASE_APP_NAME = "kanya"
 
 
 def _firebase_app() -> firebase_admin.App:

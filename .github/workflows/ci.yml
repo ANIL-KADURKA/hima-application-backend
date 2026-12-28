@@ -15,13 +15,13 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: hima
-          POSTGRES_USER: hima
-          POSTGRES_PASSWORD: hima
+          POSTGRES_DB: kanya
+          POSTGRES_USER: kanya
+          POSTGRES_PASSWORD: kanya
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U hima -d hima"
+          --health-cmd "pg_isready -U kanya -d kanya"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -29,9 +29,9 @@ jobs:
       DJANGO_SECRET_KEY: ci-only-secret-key
       DJANGO_DEBUG: "true"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,192.168.1.17
-      POSTGRES_DB: hima
-      POSTGRES_USER: hima
-      POSTGRES_PASSWORD: hima
+      POSTGRES_DB: kanya
+      POSTGRES_USER: kanya
+      POSTGRES_PASSWORD: kanya
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5432"
 
@@ -69,7 +69,7 @@ jobs:
         run: uv run python src/manage.py migrate --noinput
 
       - name: OpenAPI schema validation
-        run: uv run python src/manage.py spectacular --file /tmp/hima-openapi.yaml --validate
+        run: uv run python src/manage.py spectacular --file /tmp/kanya-openapi.yaml --validate
 
       - name: pytest
         run: bash -c 'uv run pytest || test "$?" -eq 5'

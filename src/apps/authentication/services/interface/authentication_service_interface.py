@@ -15,7 +15,7 @@ class AuthenticationServiceInterface(Protocol):
         metadata: SessionMetadata,
         referral_code: str | None = None,
     ) -> SessionCredentials:
-        """Verify an identity and issue a HIMA session."""
+        """Verify an identity and issue a KANYA session."""
         ...
 
     def refresh(self, refresh_token: str) -> SessionCredentials:
@@ -23,5 +23,5 @@ class AuthenticationServiceInterface(Protocol):
         ...
 
     def logout(self, session_id: str, user_id: str) -> None:
-        """Revoke a HIMA session."""
+        """Revoke a KANYA session."""
         ...

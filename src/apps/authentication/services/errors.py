@@ -11,7 +11,7 @@ class ProviderNotConfigured(Exception):
 
 
 class AccountUnavailable(Exception):
-    """Raised when an identity belongs to a disabled HIMA account."""
+    """Raised when an identity belongs to a disabled KANYA account."""
 
 
 class IdentityLinkConflict(Exception):

@@ -1,4 +1,4 @@
-"""URL configuration for the HIMA backend."""
+"""URL configuration for the KANYA backend."""
 
 from django.urls import include, path
 from drf_spectacular.views import (

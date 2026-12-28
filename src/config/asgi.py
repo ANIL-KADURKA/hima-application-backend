@@ -1,4 +1,4 @@
-"""ASGI config for the HIMA backend."""
+"""ASGI config for the KANYA backend."""
 
 import os
 

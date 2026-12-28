@@ -47,7 +47,7 @@ class CashfreeClient:
         self._validate_configuration()
 
     def create_order(self, order: PaymentOrder, user: User) -> CashfreeOrder:
-        provider_order_id = order.provider_order_id or f"hima_{order.id.hex}"
+        provider_order_id = order.provider_order_id or f"kanya_{order.id.hex}"
         payload: dict[str, object] = {
             "order_id": provider_order_id,
             "order_amount": str(order.amount),
@@ -61,8 +61,8 @@ class CashfreeClient:
                 "return_url": self.return_url,
                 "notify_url": self.webhook_url,
             },
-            "order_note": f"HIMA call credits - {order.package_name}",
-            "order_tags": {"hima_order_id": str(order.id)},
+            "order_note": f"KANYA call credits - {order.package_name}",
+            "order_tags": {"kanya_order_id": str(order.id)},
         }
         response = self._request(
             "POST",

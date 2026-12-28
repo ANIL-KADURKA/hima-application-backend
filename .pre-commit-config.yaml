@@ -30,7 +30,7 @@ repos:
         pass_filenames: false
       - id: openapi-schema
         name: OpenAPI schema validation
-        entry: uv run python src/manage.py spectacular --file /tmp/hima-openapi.yaml --validate
+        entry: uv run python src/manage.py spectacular --file /tmp/kanya-openapi.yaml --validate
         language: system
         pass_filenames: false
       - id: bandit

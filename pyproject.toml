@@ -1,7 +1,7 @@
 [project]
-name = "hima-application-backend"
+name = "kanya-application-backend"
 version = "0.1.0"
-description = "Django REST Framework backend for the HIMA application."
+description = "Django REST Framework backend for the KANYA application."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

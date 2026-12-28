@@ -5,7 +5,7 @@ _ACCESS_TOKEN_SALT = "hima.access-token"  # nosec B105
 
 
 def encode_access_token(session_id: str, user_id: str) -> str:
-    """Create a signed, short-lived HIMA access token."""
+    """Create a signed, short-lived KANYA access token."""
     return signing.dumps(
         {"sid": session_id, "uid": user_id},
         salt=_ACCESS_TOKEN_SALT,

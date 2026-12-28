@@ -1,7 +1,7 @@
-Project hima {
+Project kanya {
   database_type: 'PostgreSQL'
   Note: '''
-  HIMA full database design (Common + Creator + User/Client). PostgreSQL only, Django ORM, NO Redis.
+  KANYA full database design (Common + Creator + User/Client). PostgreSQL only, Django ORM, NO Redis.
   Conventions:
   - PK = uuid (Django UUIDField, default uuid4)
   - Coins (client virtual currency) = bigint (whole numbers). Rupees (creator money) = numeric(12,2) INR.
@@ -584,7 +584,7 @@ Table message_status {
 // ==========================================================
 // 4. COMMON - COMMUNICATION PROVIDER ABSTRACTION
 // ==========================================================
-// HIMA owns canonical users, conversations, messages, calls and history.
+// KANYA owns canonical users, conversations, messages, calls and history.
 // Providers supply transport/media services only. Never store raw API secrets here.
 
 Table communication_providers {

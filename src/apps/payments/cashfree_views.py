@@ -168,7 +168,7 @@ class CashfreeReturnView(APIView):
     def get(self, request: Request) -> Response:
         return Response(
             {
-                "message": "Payment received. You can return to HIMA.",
+                "message": "Payment received. You can return to KANYA.",
                 "order_id": request.query_params.get("order_id"),
             }
         )

@@ -34,7 +34,7 @@ def _auth() -> tuple[str, str]:
 
 
 def upload_profile_photo(user_id: UUID, photo: UploadedFile) -> tuple[str, str]:
-    public_id = f"hima/profiles/{user_id}/{uuid4().hex}"
+    public_id = f"kanya/profiles/{user_id}/{uuid4().hex}"
     try:
         result = httpx.post(
             _endpoint("upload"),

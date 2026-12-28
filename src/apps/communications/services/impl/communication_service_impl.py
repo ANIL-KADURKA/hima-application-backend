@@ -168,7 +168,7 @@ class CommunicationsService:
                         session_status="active",
                         session_metadata={
                             "room_url": token.room_url,
-                            "environment": settings.HIMA_ENVIRONMENT,
+                            "environment": settings.KANYA_ENVIRONMENT,
                         },
                     )
         except DatabaseError:
@@ -360,7 +360,7 @@ class CommunicationsService:
                         external_session_id=token.room_name,
                         session_metadata={
                             "room_url": token.room_url,
-                            "environment": settings.HIMA_ENVIRONMENT,
+                            "environment": settings.KANYA_ENVIRONMENT,
                         },
                     )
         except DatabaseError:

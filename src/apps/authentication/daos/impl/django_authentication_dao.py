@@ -268,7 +268,7 @@ class DjangoAuthenticationDAO:
         if identity.email_verified and email is not None:
             if user.email not in (None, email):
                 raise IdentityLinkConflict(
-                    "The verified email conflicts with the linked HIMA account."
+                    "The verified email conflicts with the linked KANYA account."
                 )
             if user.email != email or not user.is_email_verified:
                 user.email = email
@@ -278,7 +278,7 @@ class DjangoAuthenticationDAO:
         if identity.phone_verified and identity.phone_number is not None:
             if user.phone_number not in (None, identity.phone_number):
                 raise IdentityLinkConflict(
-                    "The verified phone conflicts with the linked HIMA account."
+                    "The verified phone conflicts with the linked KANYA account."
                 )
             if user.phone_number != identity.phone_number or not user.is_phone_verified:
                 user.phone_number = identity.phone_number
@@ -302,7 +302,7 @@ class DjangoAuthenticationDAO:
     @staticmethod
     def _require_active_user(user: User) -> None:
         if not user.is_active:
-            raise AccountUnavailable("This HIMA account is not active.")
+            raise AccountUnavailable("This KANYA account is not active.")
 
     def _new_refresh_token(
         self,

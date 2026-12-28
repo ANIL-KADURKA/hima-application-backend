@@ -73,8 +73,11 @@ class CoinPurchaseSerializer(serializers.ModelSerializer[CoinPurchase]):
 
     def get_receipt_number(self, obj: CoinPurchase) -> str:
         if obj.order and obj.order.provider_order_id:
-            return obj.order.provider_order_id
-        return f"HIMA-{str(obj.id).split('-')[0].upper()}"
+            provider_id = obj.order.provider_order_id
+            if provider_id == f"hima_{obj.order.id.hex}":
+                return f"kanya_{obj.order.id.hex}"
+            return provider_id
+        return f"KANYA-{str(obj.id).split('-')[0].upper()}"
 
     def get_currency(self, obj: CoinPurchase) -> str:
         return obj.order.currency if obj.order else "INR"
