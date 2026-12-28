@@ -30,6 +30,9 @@ class CallPricingSerializer(serializers.Serializer[CallPricing]):
     platform_share_percent = serializers.DecimalField(
         max_digits=5, decimal_places=2, read_only=True
     )
+    minimum_withdrawal_inr = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0.01")
+    )
 
 
 class AdminCallPricingView(APIView):

@@ -48,6 +48,11 @@ class UserProfile(TimestampedModel):
         through=UserProfileInterest,
         related_name="profiles",
     )
+    languages = models.ManyToManyField(
+        "users.AppLanguage",
+        related_name="speaker_profiles",
+        blank=True,
+    )
 
     class Meta(TimestampedModel.Meta):
         abstract = False

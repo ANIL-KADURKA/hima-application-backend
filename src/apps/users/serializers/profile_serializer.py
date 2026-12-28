@@ -1,12 +1,17 @@
 from rest_framework import serializers
 
-from apps.users.models import InterestCategory, User, UserPreferences, UserProfile
+from apps.users.models import AppLanguage, InterestCategory, User, UserProfile
 
 
 class UserProfileSerializer(serializers.ModelSerializer[UserProfile]):
     interests = serializers.PrimaryKeyRelatedField(
         many=True,
         queryset=InterestCategory.objects.filter(is_active=True),
+        required=False,
+    )
+    languages = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=AppLanguage.objects.filter(is_active=True),
         required=False,
     )
 
@@ -20,6 +25,7 @@ class UserProfileSerializer(serializers.ModelSerializer[UserProfile]):
             "bio",
             "country_code",
             "interests",
+            "languages",
             "created_at",
             "updated_at",
         ]
@@ -73,14 +79,14 @@ class PublicUserProfileSerializer(serializers.ModelSerializer[User]):
         return profile.bio if profile is not None else None
 
     def get_languages(self, user: User) -> list[str]:
-        preferences = (
-            UserPreferences.objects.filter(user=user).select_related("language").first()
+        profile = self._profile(user)
+        if profile is None:
+            return []
+        return list(
+            profile.languages.filter(is_active=True).values_list(
+                "language_name", flat=True
+            )
         )
-        if preferences is None:
-            return []
-        if preferences.language is None:
-            return []
-        return [preferences.language.language_name]
 
     def get_interests(self, user: User) -> list[str]:
         profile = self._profile(user)

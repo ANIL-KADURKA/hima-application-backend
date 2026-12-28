@@ -15,7 +15,6 @@ from apps.users.models import (
     Role,
     User,
     UserFollow,
-    UserPreferences,
     UserProfile,
     UserRole,
 )
@@ -219,17 +218,14 @@ def test_public_profile_and_outgoing_request_cancellation() -> None:
     sender = create_role_user("profile-viewer@example.com", "CLIENT")
     target = create_role_user("profile-target@example.com", "CREATOR")
     category = InterestCategory.objects.create(code="music", name="Music")
-    language = AppLanguage.objects.create(
-        language_code="te",
-        language_name="Telugu",
-    )
+    language = AppLanguage.objects.get(language_code="te")
     profile, _ = UserProfile.objects.get_or_create(user=target)
     profile.display_name = "Profile Name"
     profile.profile_photo_url = "https://example.com/avatar.png"
     profile.bio = "Likes music and quiet places."
     profile.interests.add(category)
+    profile.languages.add(language)
     profile.save()
-    UserPreferences.objects.create(user=target, language=language)
 
     client = APIClient()
     authenticate_as(client, sender)

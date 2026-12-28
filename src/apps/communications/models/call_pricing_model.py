@@ -15,6 +15,9 @@ class CallPricing(TimestampedModel):
     creator_share_percent = models.DecimalField(
         max_digits=5, decimal_places=2, default=Decimal("70.00")
     )
+    minimum_withdrawal_inr = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("500.00")
+    )
 
     @property
     def platform_share_percent(self) -> Decimal:
@@ -34,6 +37,7 @@ class CallPricing(TimestampedModel):
                     video_coins_per_minute__gt=0,
                     creator_share_percent__gte=0,
                     creator_share_percent__lte=100,
+                    minimum_withdrawal_inr__gt=0,
                 ),
                 name="call_pricing_valid_values",
             ),

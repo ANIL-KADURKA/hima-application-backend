@@ -14,6 +14,7 @@ UPDATED_PRICING = {
     "audio_coins_per_minute": 12,
     "video_coins_per_minute": 24,
     "creator_share_percent": "72.25",
+    "minimum_withdrawal_inr": "750.00",
 }
 
 
@@ -30,6 +31,7 @@ def test_admin_can_read_defaults_and_persist_pricing() -> None:
         "video_coins_per_minute": 20,
         "creator_share_percent": "70.00",
         "platform_share_percent": "30.00",
+        "minimum_withdrawal_inr": "500.00",
     }
 
     updated = client.put(URL, UPDATED_PRICING, format="json")
