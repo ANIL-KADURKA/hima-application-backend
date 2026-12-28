@@ -146,6 +146,13 @@ DAILY_WEBHOOK_TOLERANCE_SECONDS = int(
 CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
 CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "")
 CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")
+CASHFREE_ENV = os.getenv("CASHFREE_ENV", "sandbox").strip().lower()
+CASHFREE_APP_ID = os.getenv("CASHFREE_APP_ID", "").strip()
+CASHFREE_SECRET_KEY = os.getenv("CASHFREE_SECRET_KEY", "").strip()
+CASHFREE_API_VERSION = os.getenv("CASHFREE_API_VERSION", "2025-01-01").strip()
+CASHFREE_RETURN_URL = os.getenv("CASHFREE_RETURN_URL", "").strip()
+CASHFREE_WEBHOOK_URL = os.getenv("CASHFREE_WEBHOOK_URL", "").strip()
+CASHFREE_HTTP_TIMEOUT_SECONDS = float(os.getenv("CASHFREE_HTTP_TIMEOUT_SECONDS", "10"))
 
 REST_FRAMEWORK: dict[str, object] = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
@@ -158,6 +165,7 @@ REST_FRAMEWORK: dict[str, object] = {
         "profile_portrait_read": "120/min",
         "profile_portrait_write": "20/hour",
         "daily_webhook": "600/min",
+        "cashfree_webhook": "600/min",
     },
 }
 LOGGING: dict[str, object] = {

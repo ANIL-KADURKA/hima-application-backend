@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 from apps.core.models import TimestampedModel
 
@@ -26,6 +27,7 @@ class CoinPackage(TimestampedModel):
     bonus_coins = models.PositiveIntegerField(default=0)
     price_inr = models.DecimalField(max_digits=10, decimal_places=2)
     is_active = models.BooleanField(default=True)
+    is_popular = models.BooleanField(default=False)
     display_order = models.PositiveSmallIntegerField(default=0)
 
     @property
@@ -40,7 +42,12 @@ class CoinPackage(TimestampedModel):
             models.CheckConstraint(
                 condition=models.Q(base_coins__gt=0, price_inr__gt=0),
                 name="coin_package_positive_values",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["is_popular"],
+                condition=models.Q(is_popular=True),
+                name="single_popular_coin_package",
+            ),
         ]
 
 
@@ -49,6 +56,68 @@ class PurchaseStatus(models.TextChoices):
     COMPLETED = "completed", "Completed"
     FAILED = "failed", "Failed"
     REFUNDED = "refunded", "Refunded"
+
+
+class PaymentOrderStatus(models.TextChoices):
+    CREATED = "created", "Created"
+    PENDING = "pending", "Pending"
+    PAID = "paid", "Paid"
+    FAILED = "failed", "Failed"
+    CANCELLED = "cancelled", "Cancelled"
+    EXPIRED = "expired", "Expired"
+    REFUNDED = "refunded", "Refunded"
+
+
+class PaymentOrder(TimestampedModel):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="payment_orders",
+    )
+    package = models.ForeignKey(
+        CoinPackage,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="payment_orders",
+    )
+    package_code = models.CharField(max_length=40)
+    package_name = models.CharField(max_length=80)
+    coins = models.PositiveIntegerField()
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="INR")
+    status = models.CharField(
+        max_length=20,
+        choices=PaymentOrderStatus.choices,
+        default=PaymentOrderStatus.CREATED,
+    )
+    provider = models.CharField(max_length=40, blank=True)
+    provider_order_id = models.CharField(max_length=100, blank=True)
+    payment_session_id = models.TextField(blank=True)
+    idempotency_key = models.UUIDField()
+    expires_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    fulfilled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta(TimestampedModel.Meta):
+        abstract = False
+        db_table = "payment_orders"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "idempotency_key"],
+                name="payment_order_user_idempotency_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["provider", "provider_order_id"],
+                condition=~Q(provider_order_id=""),
+                name="payment_order_provider_reference_unique",
+            ),
+            models.CheckConstraint(
+                condition=Q(coins__gt=0, amount__gt=0),
+                name="payment_order_positive_values",
+            ),
+        ]
 
 
 class CoinPurchase(TimestampedModel):
@@ -60,6 +129,13 @@ class CoinPurchase(TimestampedModel):
     )
     package = models.ForeignKey(
         CoinPackage, on_delete=models.SET_NULL, null=True, related_name="purchases"
+    )
+    order = models.OneToOneField(
+        PaymentOrder,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="purchase",
     )
     package_name = models.CharField(max_length=80)
     coins = models.PositiveIntegerField()
@@ -74,6 +150,130 @@ class CoinPurchase(TimestampedModel):
         abstract = False
         db_table = "coin_purchases"
         ordering = ["-created_at", "-id"]
+
+
+class PaymentAttemptStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    SUCCESS = "success", "Success"
+    FAILED = "failed", "Failed"
+    CANCELLED = "cancelled", "Cancelled"
+    USER_DROPPED = "user_dropped", "User dropped"
+
+
+class PaymentAttempt(TimestampedModel):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.ForeignKey(
+        PaymentOrder, on_delete=models.PROTECT, related_name="attempts"
+    )
+    provider_payment_id = models.CharField(max_length=100, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=PaymentAttemptStatus.choices,
+        default=PaymentAttemptStatus.PENDING,
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="INR")
+    payment_method = models.CharField(max_length=40, blank=True)
+    bank_reference = models.CharField(max_length=100, blank=True)
+    failure_code = models.CharField(max_length=100, blank=True)
+    failure_message = models.CharField(max_length=255, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta(TimestampedModel.Meta):
+        abstract = False
+        db_table = "payment_attempts"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount__gt=0), name="payment_attempt_positive_amount"
+            ),
+            models.UniqueConstraint(
+                fields=["provider_payment_id"],
+                condition=~Q(provider_payment_id=""),
+                name="payment_attempt_provider_id_unique",
+            ),
+        ]
+
+
+class WebhookProcessingStatus(models.TextChoices):
+    RECEIVED = "received", "Received"
+    PROCESSED = "processed", "Processed"
+    IGNORED = "ignored", "Ignored"
+    FAILED = "failed", "Failed"
+
+
+class PaymentWebhookEvent(TimestampedModel):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    provider = models.CharField(max_length=40)
+    event_key = models.CharField(max_length=128)
+    event_type = models.CharField(max_length=100, blank=True)
+    provider_order_id = models.CharField(max_length=100, blank=True)
+    provider_payment_id = models.CharField(max_length=100, blank=True)
+    signature_verified = models.BooleanField(default=False)
+    status = models.CharField(
+        max_length=20,
+        choices=WebhookProcessingStatus.choices,
+        default=WebhookProcessingStatus.RECEIVED,
+    )
+    payload = models.JSONField(default=dict)
+    error_message = models.CharField(max_length=255, blank=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta(TimestampedModel.Meta):
+        abstract = False
+        db_table = "payment_webhook_events"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "event_key"],
+                name="payment_webhook_provider_event_unique",
+            )
+        ]
+
+
+class RefundStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    SUCCESS = "success", "Success"
+    FAILED = "failed", "Failed"
+    CANCELLED = "cancelled", "Cancelled"
+
+
+class PaymentRefund(TimestampedModel):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.ForeignKey(
+        PaymentOrder, on_delete=models.PROTECT, related_name="refunds"
+    )
+    attempt = models.ForeignKey(
+        PaymentAttempt,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="refunds",
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="INR")
+    status = models.CharField(
+        max_length=20, choices=RefundStatus.choices, default=RefundStatus.PENDING
+    )
+    reason = models.CharField(max_length=255, blank=True)
+    provider_refund_id = models.CharField(max_length=100, blank=True)
+    idempotency_key = models.UUIDField(unique=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta(TimestampedModel.Meta):
+        abstract = False
+        db_table = "payment_refunds"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount__gt=0), name="payment_refund_positive_amount"
+            ),
+            models.UniqueConstraint(
+                fields=["provider_refund_id"],
+                condition=~Q(provider_refund_id=""),
+                name="payment_refund_provider_id_unique",
+            ),
+        ]
 
 
 class WalletTransactionType(models.TextChoices):
@@ -104,7 +304,12 @@ class WalletTransaction(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=~models.Q(amount=0), name="wallet_transaction_nonzero_amount"
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["wallet", "transaction_type", "reference_id"],
+                condition=Q(reference_id__isnull=False),
+                name="wallet_transaction_reference_unique",
+            ),
         ]
 
     def __str__(self) -> str:
