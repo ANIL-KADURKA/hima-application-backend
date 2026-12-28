@@ -161,11 +161,11 @@ REST_FRAMEWORK: dict[str, object] = {
     "EXCEPTION_HANDLER": "apps.core.exception_handler.api_exception_handler",
     "DEFAULT_THROTTLE_RATES": {
         "communications": "60/min",
-        "admin_password_sign_in": "60/min",
-        "profile_portrait_read": "120/min",
-        "profile_portrait_write": "20/hour",
-        "daily_webhook": "600/min",
-        "cashfree_webhook": "600/min",
+        "admin_password_sign_in": "60/min", # nosec B105
+        "profile_portrait_read": "120/min", # nosec B105
+        "profile_portrait_write": "20/hour", # nosec B105
+        "daily_webhook": "600/min", # nosec B105
+        "cashfree_webhook": "600/min", # nosec B105
     },
 }
 LOGGING: dict[str, object] = {
