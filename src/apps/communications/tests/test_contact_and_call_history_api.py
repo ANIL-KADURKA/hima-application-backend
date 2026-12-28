@@ -453,4 +453,4 @@ def test_call_availability_is_saved_and_applies_by_call_type() -> None:
     assert not CallSession.objects.filter(caller=caller, receiver=receiver).exists()
 
     call = dao.create_call(caller, "video", receiver.pk, None)
-    assert call.receiver_id == receiver.pk
+    assert call.receiver == receiver

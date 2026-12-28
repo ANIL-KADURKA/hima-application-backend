@@ -298,7 +298,7 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
 
         availability_field = (
             "video_calls_enabled"
-            if call_type == CallType.VIDEO
+            if call_type == CallType.VIDEO.value
             else "audio_calls_enabled"
         )
         unavailable_users = UserPreferences.objects.filter(
