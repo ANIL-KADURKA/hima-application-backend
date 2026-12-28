@@ -2,12 +2,15 @@ from typing import cast
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import (
     APIException,
     AuthenticationFailed,
     NotFound,
+    PermissionDenied,
     ValidationError,
 )
 from rest_framework.permissions import IsAuthenticated
@@ -25,6 +28,7 @@ from apps.payments.cashfree import (
 from apps.payments.models import (
     CoinPackage,
     CoinPurchase,
+    CreatorEarningsTransaction,
     PaymentOrder,
     Wallet,
     WalletTransaction,
@@ -36,6 +40,7 @@ from apps.payments.serializers import (
     CoinPackageSerializer,
     CoinPurchaseSerializer,
     CreatePaymentOrderSerializer,
+    CreatorEarningsSerializer,
     PaymentOrderSerializer,
     PaymentOrderStatusSerializer,
     WalletSummarySerializer,
@@ -46,7 +51,7 @@ from apps.payments.services import (
     attach_payment_session,
     create_payment_order,
 )
-from apps.users.models import User
+from apps.users.models import SystemRoleCode, User, UserRole
 from apps.users.permissions import IsAdminUser
 
 
@@ -87,6 +92,39 @@ class WalletSummaryView(APIView):
     def get(self, request: Request) -> Response:
         return Response(
             WalletSummarySerializer({"balance": _wallet(_user(request)).balance}).data
+        )
+
+
+class CreatorEarningsView(APIView):
+    authentication_classes = [SessionTokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=CreatorEarningsSerializer, tags=["payments"])
+    def get(self, request: Request) -> Response:
+        creator = _user(request)
+        if (
+            not UserRole.objects.filter(
+                user=creator,
+                role__code=SystemRoleCode.CREATOR,
+                role__is_active=True,
+            )
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
+            .exists()
+        ):
+            raise PermissionDenied("Earnings are available to creators only.")
+
+        transactions = list(CreatorEarningsTransaction.objects.filter(creator=creator))
+        pricing = CallPricing.objects.filter(pk=1).first() or CallPricing()
+        return Response(
+            CreatorEarningsSerializer(
+                {
+                    "balance_paise": sum(entry.amount_paise for entry in transactions),
+                    "minimum_withdrawal_paise": int(
+                        pricing.minimum_withdrawal_inr * 100
+                    ),
+                    "transactions": transactions,
+                }
+            ).data
         )
 
 

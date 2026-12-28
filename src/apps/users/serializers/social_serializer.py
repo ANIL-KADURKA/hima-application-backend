@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.users.models import FriendRequest, FriendRequestStatus, User
+from apps.users.models import FriendRequest, FriendRequestStatus, User, UserProfile
 
 
 class DirectoryUserSerializer(serializers.ModelSerializer[User]):
@@ -11,6 +11,8 @@ class DirectoryUserSerializer(serializers.ModelSerializer[User]):
 
 
 class DirectoryUserWithPhotoSerializer(DirectoryUserSerializer):
+    display_name = serializers.SerializerMethodField()
+
     profile_photo_url = serializers.CharField(
         source="profile.public_photo_url",
         read_only=True,
@@ -25,12 +27,36 @@ class DirectoryUserWithPhotoSerializer(DirectoryUserSerializer):
         default=None,
     )
 
+    default_portrait = serializers.ChoiceField(
+        choices=["female", "male", "neutral"],
+        source="profile.public_default_portrait",
+        read_only=True,
+        allow_null=True,
+        default=None,
+    )
+
     class Meta(DirectoryUserSerializer.Meta):
         fields = [
             *DirectoryUserSerializer.Meta.fields,
+            "display_name",
             "profile_photo_url",
             "avatar_config",
+            "default_portrait",
         ]
+        read_only_fields = fields
+
+    def get_display_name(self, user: User) -> str | None:
+        profile = getattr(user, "profile", None)
+        if isinstance(profile, UserProfile) and profile.display_name:
+            return profile.display_name
+        return user.full_name
+
+
+class RecentCreatorSerializer(DirectoryUserWithPhotoSerializer):
+    joined_at = serializers.DateTimeField(read_only=True)
+
+    class Meta(DirectoryUserWithPhotoSerializer.Meta):
+        fields = [*DirectoryUserWithPhotoSerializer.Meta.fields, "joined_at"]
         read_only_fields = fields
 
 
@@ -58,8 +84,8 @@ class DirectoryQuerySerializer(serializers.Serializer[dict[str, object]]):
 
 
 class FriendRequestSerializer(serializers.ModelSerializer[FriendRequest]):
-    sender = DirectoryUserSerializer(read_only=True)
-    receiver = DirectoryUserSerializer(read_only=True)
+    sender = DirectoryUserWithPhotoSerializer(read_only=True)
+    receiver = DirectoryUserWithPhotoSerializer(read_only=True)
 
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         model = FriendRequest

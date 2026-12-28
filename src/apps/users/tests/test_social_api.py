@@ -92,9 +92,31 @@ def test_creator_and_client_discovery_is_role_restricted() -> None:
 
 
 @pytest.mark.django_db
+def test_recent_creators_are_listed_newest_first_for_creators() -> None:
+    viewer = create_role_user("viewer@example.com", "CREATOR")
+    older = create_role_user("older@example.com", "CREATOR")
+    newer = create_role_user("newer@example.com", "CREATOR")
+    client_user = create_role_user("client@example.com", "CLIENT")
+    client = APIClient()
+
+    authenticate_as(client, viewer)
+    response = client.get("/api/v1/users/creators/recent/")
+    assert response.status_code == 200
+    assert [item["id"] for item in response.data] == [str(newer.pk), str(older.pk)]
+    assert all(item["joined_at"] for item in response.data)
+
+    authenticate_as(client, client_user)
+    assert client.get("/api/v1/users/creators/recent/").status_code == 403
+
+
+@pytest.mark.django_db
 def test_follow_and_friend_request_lifecycle() -> None:
     sender = create_role_user("sender@example.com", "CLIENT")
     receiver = create_role_user("receiver@example.com", "CREATOR")
+    photo_url = "https://example.com/sender.jpg"
+    UserProfile.objects.update_or_create(
+        user=sender, defaults={"profile_photo_url": photo_url}
+    )
     client = APIClient()
     authenticate_as(client, sender)
 
@@ -133,6 +155,9 @@ def test_follow_and_friend_request_lifecycle() -> None:
 
     assert accept_response.status_code == 200
     assert accept_response.data["status"] == "accepted"
+    assert accept_response.data["sender"]["profile_photo_url"] == photo_url
+    friends_response = client.get("/api/v1/users/friends/")
+    assert friends_response.data[0]["profile_photo_url"] == photo_url
     low_id, high_id = sorted((sender.pk, receiver.pk), key=str)
     assert Friendship.objects.filter(
         user_low_id=low_id,
@@ -239,6 +264,7 @@ def test_public_profile_and_outgoing_request_cancellation() -> None:
         "display_name": "Profile Name",
         "profile_photo_url": "https://example.com/avatar.png",
         "avatar_config": None,
+        "default_portrait": "neutral",
         "bio": "Likes music and quiet places.",
         "languages": ["Telugu"],
         "interests": ["Music"],
@@ -284,6 +310,7 @@ def test_public_profile_without_optional_profile_or_preferences() -> None:
         "display_name": target.full_name,
         "profile_photo_url": None,
         "avatar_config": None,
+        "default_portrait": None,
         "bio": None,
         "languages": [],
         "interests": [],

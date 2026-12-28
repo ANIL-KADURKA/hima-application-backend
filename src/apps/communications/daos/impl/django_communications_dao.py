@@ -5,6 +5,7 @@ from django.db.models import F, Max, OuterRef, Prefetch, Q, QuerySet, Subquery
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
+from apps.communications.contact_blocks import blocked_call_peers, is_contact_blocked
 from apps.communications.daos.interface.communications_dao_interface import (
     CommunicationsDAO,
 )
@@ -25,7 +26,7 @@ from apps.communications.models import (
     LiveStreamVisibility,
     Message,
 )
-from apps.users.models import AccountStatus, User
+from apps.users.models import AccountStatus, User, UserPreferences
 
 
 class DjangoCommunicationsDAO(CommunicationsDAO):
@@ -114,7 +115,14 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                 participants__user=user,
                 participants__is_active=True,
             )
-            .annotate(unread_count=Subquery(membership.values("unread_count")[:1]))
+            .annotate(
+                unread_count=Subquery(membership.values("unread_count")[:1]),
+                chat_deleted_at=Subquery(membership.values("chat_deleted_at")[:1]),
+            )
+            .filter(
+                Q(chat_deleted_at__isnull=True)
+                | Q(last_message_at__gt=F("chat_deleted_at"))
+            )
             .select_related("last_message__sender")
             .prefetch_related(
                 Prefetch(
@@ -151,20 +159,17 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
         )
 
     def list_messages(self, user: User, conversation_id: UUID) -> QuerySet[Message]:
-        if not ConversationParticipant.objects.filter(
-            conversation_id=conversation_id,
-            user=user,
-            is_active=True,
-        ).exists():
+        membership = ConversationParticipant.objects.filter(
+            conversation_id=conversation_id, user=user, is_active=True
+        ).first()
+        if membership is None:
             raise NotFound("Conversation not found.")
-        return (
-            Message.objects.filter(
-                conversation_id=conversation_id,
-                deleted_at__isnull=True,
-            )
-            .select_related("sender")
-            .order_by("-sent_at", "-pk")[:100]
+        messages = Message.objects.filter(
+            conversation_id=conversation_id, deleted_at__isnull=True
         )
+        if membership.chat_deleted_at is not None:
+            messages = messages.filter(sent_at__gt=membership.chat_deleted_at)
+        return messages.select_related("sender").order_by("-sent_at", "-pk")[:100]
 
     def mark_conversation_read(
         self, user: User, conversation_id: UUID, message_id: UUID
@@ -190,6 +195,11 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             ).first()
             if message is None:
                 raise NotFound("Message not found.")
+            if (
+                membership.chat_deleted_at is not None
+                and message.sent_at <= membership.chat_deleted_at
+            ):
+                return
             previous = membership.last_read_message
             if previous is not None and (previous.sent_at, previous.pk) >= (
                 message.sent_at,
@@ -229,6 +239,21 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             )
             if conversation is None:
                 raise NotFound("Conversation not found.")
+            if conversation.conversation_type == ConversationType.ONE_TO_ONE.value:
+                peer_id = (
+                    ConversationParticipant.objects.filter(
+                        conversation=conversation, is_active=True
+                    )
+                    .exclude(user=user)
+                    .values_list("user_id", flat=True)
+                    .first()
+                )
+                if peer_id is not None and is_contact_blocked(
+                    user.pk, peer_id, "messages"
+                ):
+                    raise PermissionDenied(
+                        "Messages are unavailable for this conversation."
+                    )
             if fields.get("client_message_id"):
                 duplicate = Message.objects.filter(
                     sender=user,
@@ -272,6 +297,10 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                 idempotency_key=idempotency_key or "",
             ).first()
             if existing is not None:
+                if existing.receiver is not None and is_contact_blocked(
+                    user.pk, existing.receiver.pk, "calls"
+                ):
+                    raise PermissionDenied("This person is unavailable for calls.")
                 return existing
         if (receiver_id is None) == (conversation_id is None):
             raise ValidationError("Provide either receiver_id or conversation_id.")
@@ -295,6 +324,21 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                 raise NotFound("Active call recipient not found.")
             if receiver.pk == user.pk:
                 raise ValidationError({"receiver_id": "You cannot call yourself."})
+            if is_contact_blocked(user.pk, receiver.pk, "calls"):
+                raise PermissionDenied("This person is unavailable for calls.")
+
+        availability_field = (
+            "video_calls_enabled"
+            if call_type == CallType.VIDEO.value
+            else "audio_calls_enabled"
+        )
+        unavailable_users = UserPreferences.objects.filter(
+            **{availability_field: False},
+        ).values("user_id")
+        if receiver is not None and unavailable_users.filter(user=receiver).exists():
+            raise ValidationError(
+                {"receiver_id": "This person is unavailable for this call type."}
+            )
 
         try:
             with transaction.atomic():
@@ -317,7 +361,11 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                         User.objects.filter(
                             conversation_participations__conversation=conversation,
                             conversation_participations__is_active=True,
-                        ).exclude(pk=user.pk)
+                        ).exclude(
+                            Q(pk=user.pk)
+                            | Q(pk__in=unavailable_users)
+                            | blocked_call_peers(user.pk)
+                        )
                     )
                 CallParticipant.objects.bulk_create(
                     [
@@ -357,7 +405,7 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
     ) -> QuerySet[CallSession]:
         calls = (
             CallSession.objects.filter(participants__user=user)
-            .select_related("caller", "receiver", "conversation")
+            .select_related("caller__profile", "receiver__profile", "conversation")
             .distinct()
         )
         if category == "missed":
@@ -367,6 +415,10 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                 receiver=user,
                 call_mode=CallMode.ONE_TO_ONE,
                 call_status=CallStatus.RINGING,
+            ).exclude(
+                caller_id__in=User.objects.filter(blocked_call_peers(user.pk)).values(
+                    "pk"
+                )
             )
         elif category == "successful":
             calls = calls.filter(answered_at__isnull=False)
@@ -456,6 +508,16 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             ).first()
             if participant is None:
                 raise PermissionDenied("You are not invited to this call.")
+            if call.receiver is not None and is_contact_blocked(
+                call.caller.pk, call.receiver.pk, "calls"
+            ):
+                raise PermissionDenied("This call is unavailable.")
+            if (
+                call.receiver is None
+                and user.pk != call.caller.pk
+                and is_contact_blocked(call.caller.pk, user.pk, "calls")
+            ):
+                raise PermissionDenied("This call is unavailable.")
             now = timezone.now()
             participant.joined_at = participant.joined_at or now
             participant.left_at = None

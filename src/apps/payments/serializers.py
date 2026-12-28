@@ -6,6 +6,7 @@ from rest_framework import serializers
 from apps.payments.models import (
     CoinPackage,
     CoinPurchase,
+    CreatorEarningsTransaction,
     PaymentAttempt,
     PaymentOrder,
     PaymentRefund,
@@ -230,6 +231,21 @@ class WalletTransactionSerializer(serializers.ModelSerializer[WalletTransaction]
 
 class WalletSummarySerializer(serializers.Serializer[dict[str, object]]):
     balance = serializers.IntegerField(min_value=0)
+
+
+class CreatorEarningsTransactionSerializer(
+    serializers.ModelSerializer[CreatorEarningsTransaction]
+):
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+        model = CreatorEarningsTransaction
+        fields = ["id", "amount_paise", "description", "created_at"]
+        read_only_fields = fields
+
+
+class CreatorEarningsSerializer(serializers.Serializer[dict[str, object]]):
+    balance_paise = serializers.IntegerField(read_only=True)
+    minimum_withdrawal_paise = serializers.IntegerField(read_only=True)
+    transactions = CreatorEarningsTransactionSerializer(many=True, read_only=True)
 
 
 class CallQuoteSerializer(serializers.Serializer[dict[str, object]]):

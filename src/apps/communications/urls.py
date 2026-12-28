@@ -6,6 +6,10 @@ from apps.communications.admin_views import (
     AdminCommunicationProviderRouteView,
     AdminCommunicationProvidersView,
 )
+from apps.communications.contact_block_view import (
+    ContactBlockListView,
+    ContactBlockView,
+)
 from apps.communications.views import (
     CallActionView,
     CallDetailsView,
@@ -32,6 +36,8 @@ urlpatterns = [
     path(
         "admin/coin-pricing/", AdminCallPricingView.as_view(), name="admin-coin-pricing"
     ),
+    path("blocks/", ContactBlockListView.as_view(), name="contact-block-list"),
+    path("blocks/<uuid:user_id>/", ContactBlockView.as_view(), name="contact-block"),
     path("chat/token/", ChatTokenView.as_view(), name="chat-provider-token"),
     path("conversations/", ConversationsView.as_view(), name="conversations"),
     path("chat-contacts/", ChatContactsView.as_view(), name="chat-contacts"),
