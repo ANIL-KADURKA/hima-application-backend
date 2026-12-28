@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 AuthProviderName = Literal["google", "firebase_phone"]
+SessionAuthMethod = AuthProviderName | Literal["admin_password"]
 
 
 @dataclass(frozen=True)

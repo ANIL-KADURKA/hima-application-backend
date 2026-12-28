@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
 import pytest
+from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
 from rest_framework.throttling import ScopedRateThrottle
 
@@ -37,6 +38,14 @@ def create_role_user(email: str, role_code: str) -> User:
 def create_friendship(first: User, second: User) -> Friendship:
     low_id, high_id = sorted((first.pk, second.pk), key=str)
     return Friendship.objects.create(user_low_id=low_id, user_high_id=high_id)
+
+
+@pytest.mark.django_db
+def test_username_is_unique_regardless_of_case() -> None:
+    User.objects.create(user_name="UniqueName")
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        User.objects.create(user_name="uniquename")
 
 
 @pytest.mark.django_db

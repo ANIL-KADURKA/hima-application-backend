@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.authentication.utils.admin_passwords import ADMIN_USERNAME_PATTERN
 from apps.users.serializers.user_serializer import AuthenticatedUserSerializer
 
 
@@ -36,12 +37,27 @@ class SignInRequestSerializer(serializers.Serializer[dict[str, str]]):
     )
 
 
+class AdminSignInRequestSerializer(serializers.Serializer[dict[str, str]]):
+    username = serializers.RegexField(ADMIN_USERNAME_PATTERN)
+    password = serializers.CharField(
+        max_length=256, trim_whitespace=False, write_only=True
+    )
+    device_id = serializers.CharField(max_length=255)
+
+    def validate_username(self, value: str) -> str:
+        return value.lower()
+
+
 class RefreshRequestSerializer(serializers.Serializer[dict[str, str]]):
     refresh_token = serializers.CharField(
         max_length=255,
         trim_whitespace=True,
         help_text="Refresh token returned by sign-in or the previous refresh.",
     )
+
+
+class AdminSessionSerializer(AuthenticatedUserSerializer):
+    username = serializers.CharField()
 
 
 class TokenResponseSerializer(serializers.Serializer[dict[str, object]]):

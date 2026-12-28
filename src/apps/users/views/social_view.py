@@ -27,7 +27,6 @@ from apps.users.permissions import (
     CanDiscoverCreators,
     CanUseSocialFeatures,
 )
-from apps.users.serializers.interest_serializer import InterestCategorySerializer
 from apps.users.serializers.profile_serializer import PublicUserProfileSerializer
 from apps.users.serializers.social_serializer import (
     DirectoryQuerySerializer,
@@ -83,21 +82,6 @@ def _filter_directory_users(
     if filters.get("sort") == "new":
         return users.order_by("-created_at", "full_name", "user_name")
     return users.order_by("full_name", "user_name")
-
-
-class InterestCategoriesView(APIView):
-    authentication_classes = [SessionTokenAuthentication]
-    permission_classes = [IsAuthenticated]
-
-    @extend_schema(
-        summary="List active profile interest categories",
-        responses=InterestCategorySerializer(many=True),
-        tags=["users"],
-    )
-    def get(self, request: Request) -> Response:
-        del request
-        categories = InterestCategory.objects.filter(is_active=True)
-        return Response(InterestCategorySerializer(categories, many=True).data)
 
 
 class PublicUserProfileView(APIView):

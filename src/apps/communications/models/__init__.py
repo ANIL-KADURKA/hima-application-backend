@@ -6,6 +6,7 @@ from apps.communications.models.call_model import (
     CallStatus,
     CallType,
 )
+from apps.communications.models.call_pricing_model import CallPricing
 from apps.communications.models.conversation_model import (
     Conversation,
     ConversationParticipant,
@@ -42,6 +43,7 @@ __all__ = [
     "CallEvent",
     "CallMode",
     "CallParticipant",
+    "CallPricing",
     "CallSession",
     "CallStatus",
     "CallType",

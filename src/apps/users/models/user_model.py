@@ -5,6 +5,7 @@ from typing import ClassVar
 
 from django.core.validators import MinLengthValidator
 from django.db import models
+from django.db.models.functions import Lower
 
 from apps.core.models import TimestampedModel
 
@@ -54,6 +55,11 @@ class User(TimestampedModel):
     class Meta(TimestampedModel.Meta):
         abstract = False
         db_table = "users"
+        constraints = [
+            models.UniqueConstraint(
+                Lower("user_name"), name="users_user_name_ci_unique"
+            ),
+        ]
 
     @classmethod
     def create_user(

@@ -1,5 +1,10 @@
 from django.urls import path
 
+from apps.users.views.category_view import (
+    InterestCategoriesView,
+    InterestCategoryDetailView,
+    MyInterestCategoriesView,
+)
 from apps.users.views.portrait_view import ProfilePortraitView
 from apps.users.views.social_view import (
     ClientsView,
@@ -12,7 +17,6 @@ from apps.users.views.social_view import (
     FriendRequestResponseView,
     FriendRequestsView,
     FriendsView,
-    InterestCategoriesView,
     PublicUserProfileView,
 )
 from apps.users.views.users_view import (
@@ -34,6 +38,16 @@ urlpatterns = [
         "interest-categories/",
         InterestCategoriesView.as_view(),
         name="interest-categories",
+    ),
+    path(
+        "interest-categories/<uuid:category_id>/",
+        InterestCategoryDetailView.as_view(),
+        name="interest-category-detail",
+    ),
+    path(
+        "me/interest-categories/",
+        MyInterestCategoriesView.as_view(),
+        name="my-interest-categories",
     ),
     path(
         "<uuid:user_id>/profile/",

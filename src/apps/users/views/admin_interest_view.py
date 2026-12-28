@@ -9,9 +9,21 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.authentication.authentication import SessionTokenAuthentication
-from apps.users.models import InterestCategory
-from apps.users.permissions import CanManageInterestCategories, IsAdminUser
-from apps.users.serializers.interest_serializer import InterestCategorySerializer
+from apps.users.models import InterestCategory, User
+from apps.users.permissions import (
+    CanManageInterestCategories,
+    CanManageUsers,
+    IsAdminUser,
+)
+from apps.users.serializers.interest_serializer import (
+    InterestCategorySelectionSerializer,
+    InterestCategorySerializer,
+    SelectedInterestCategoriesSerializer,
+)
+from apps.users.views.category_view import (
+    get_selected_categories_response,
+    replace_selected_categories,
+)
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -103,3 +115,33 @@ class AdminInterestCategoryDetailView(APIView):
             category.is_active = False
             category.save(update_fields=["is_active", "updated_at"])
         return Response(status=204)
+
+
+class AdminUserInterestCategoriesView(APIView):
+    authentication_classes = [SessionTokenAuthentication]
+    permission_classes = [IsAuthenticated, IsAdminUser, CanManageUsers]
+
+    @staticmethod
+    def _get_user(user_id: UUID) -> User:
+        user = User.objects.filter(pk=user_id).first()
+        if user is None:
+            raise NotFound("User not found.")
+        return user
+
+    @extend_schema(
+        summary="Get a user's selected interest categories",
+        responses=SelectedInterestCategoriesSerializer,
+        tags=["admin"],
+    )
+    def get(self, request: Request, user_id: UUID) -> Response:
+        del request
+        return get_selected_categories_response(self._get_user(user_id))
+
+    @extend_schema(
+        summary="Replace a user's selected interest categories",
+        request=InterestCategorySelectionSerializer,
+        responses=SelectedInterestCategoriesSerializer,
+        tags=["admin"],
+    )
+    def put(self, request: Request, user_id: UUID) -> Response:
+        return replace_selected_categories(self._get_user(user_id), request)

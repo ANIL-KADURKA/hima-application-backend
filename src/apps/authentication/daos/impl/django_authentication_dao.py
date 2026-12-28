@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.authentication.dtos.authentication_dto import (
-    AuthProviderName,
+    SessionAuthMethod,
     SessionMetadata,
     VerifiedIdentity,
 )
@@ -36,6 +36,7 @@ from apps.users.models import (
     UserProfile,
     UserRole,
 )
+from apps.users.permissions import IsAdminUser, has_role_permission
 
 
 class DjangoAuthenticationDAO:
@@ -84,6 +85,8 @@ class DjangoAuthenticationDAO:
                     referred_by=referring_user,
                 )
             else:
+                if has_role_permission(matched_user, IsAdminUser.permission_code):
+                    raise IdentityLinkConflict("An admin identity must be provisioned.")
                 resolved_user = matched_user
 
             self._require_active_user(resolved_user)
@@ -113,7 +116,7 @@ class DjangoAuthenticationDAO:
     def create_session(
         self,
         user: User,
-        provider: AuthProviderName,
+        provider: SessionAuthMethod,
         metadata: SessionMetadata,
     ) -> tuple[UserSession, str]:
         now = timezone.now()
@@ -341,7 +344,9 @@ class DjangoAuthenticationDAO:
         )
 
     @staticmethod
-    def _login_method(provider: AuthProviderName) -> str:
+    def _login_method(provider: SessionAuthMethod) -> str:
         if provider == "google":
             return LoginMethod.GOOGLE
+        if provider == "admin_password":
+            return LoginMethod.ADMIN_PASSWORD
         return LoginMethod.FIREBASE_PHONE
