@@ -102,8 +102,9 @@ def test_deleting_chat_during_block_hides_history_for_the_blocker_only() -> None
 
     after = dao.create_message(peer, chat.pk, {"message_text": "After block"})
     assert list(dao.list_messages(blocker, chat.pk)) == [after]
-    inbox = dao.list_conversations(blocker)
-    assert list(inbox.values_list("unread_count", flat=True)) == [1]
+    inbox = api.get("/api/v1/communications/conversations/")
+    assert inbox.status_code == 200
+    assert [entry["unread_count"] for entry in inbox.data] == [1]
 
 
 @pytest.mark.django_db

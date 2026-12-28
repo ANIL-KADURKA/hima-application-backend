@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.users.models import FriendRequest, FriendRequestStatus, User
+from apps.users.models import FriendRequest, FriendRequestStatus, User, UserProfile
 
 
 class DirectoryUserSerializer(serializers.ModelSerializer[User]):
@@ -47,7 +47,7 @@ class DirectoryUserWithPhotoSerializer(DirectoryUserSerializer):
 
     def get_display_name(self, user: User) -> str | None:
         profile = getattr(user, "profile", None)
-        if profile is not None and profile.display_name:
+        if isinstance(profile, UserProfile) and profile.display_name:
             return profile.display_name
         return user.full_name
 
