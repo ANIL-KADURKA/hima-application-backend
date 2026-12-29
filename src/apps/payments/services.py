@@ -43,6 +43,11 @@ class PaymentConfirmation:
 def create_payment_order(
     *, user: User, package: CoinPackage, idempotency_key: UUID
 ) -> tuple[PaymentOrder, bool]:
+    user = User.objects.select_for_update(no_key=True).get(pk=user.pk)
+    if not user.is_active or user.deletion_requested_at is not None:
+        raise PaymentConflictError(
+            "Coin purchases are unavailable while account deletion is pending."
+        )
     order, created = PaymentOrder.objects.get_or_create(
         user=user,
         idempotency_key=idempotency_key,
@@ -107,6 +112,9 @@ def attach_payment_session(
 def fulfil_paid_order(
     *, order_id: UUID, confirmation: PaymentConfirmation
 ) -> PaymentOrder:
+    user = User.objects.select_for_update(of=("self",), no_key=True).get(
+        payment_orders__pk=order_id
+    )
     order = PaymentOrder.objects.select_for_update().get(pk=order_id)
     _validate_confirmation(order, confirmation)
 
@@ -134,7 +142,11 @@ def fulfil_paid_order(
     if order.fulfilled_at is not None:
         return order
 
-    wallet, _ = Wallet.objects.get_or_create(user=order.user)
+    if user.deleted_at is not None:
+        raise PaymentVerificationError(
+            "Payment received for a deleted account. Settlement review required."
+        )
+    wallet, _ = Wallet.objects.get_or_create(user=user)
     wallet = Wallet.objects.select_for_update().get(pk=wallet.pk)
     wallet.balance += order.coins
     wallet.save(update_fields=["balance", "updated_at"])

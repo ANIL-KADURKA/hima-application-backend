@@ -1,6 +1,12 @@
 from rest_framework import serializers
 
-from apps.users.models import FriendRequest, FriendRequestStatus, User, UserProfile
+from apps.users.models import (
+    AccountStatus,
+    FriendRequest,
+    FriendRequestStatus,
+    User,
+    UserProfile,
+)
 
 
 class DirectoryUserSerializer(serializers.ModelSerializer[User]):
@@ -12,6 +18,7 @@ class DirectoryUserSerializer(serializers.ModelSerializer[User]):
 
 class DirectoryUserWithPhotoSerializer(DirectoryUserSerializer):
     display_name = serializers.SerializerMethodField()
+    is_deleted = serializers.SerializerMethodField()
 
     profile_photo_url = serializers.CharField(
         source="profile.public_photo_url",
@@ -39,13 +46,19 @@ class DirectoryUserWithPhotoSerializer(DirectoryUserSerializer):
         fields = [
             *DirectoryUserSerializer.Meta.fields,
             "display_name",
+            "is_deleted",
             "profile_photo_url",
             "avatar_config",
             "default_portrait",
         ]
         read_only_fields = fields
 
+    def get_is_deleted(self, user: User) -> bool:
+        return user.account_status == AccountStatus.DELETED.value
+
     def get_display_name(self, user: User) -> str | None:
+        if self.get_is_deleted(user):
+            return "Deleted account"
         profile = getattr(user, "profile", None)
         if isinstance(profile, UserProfile) and profile.display_name:
             return profile.display_name

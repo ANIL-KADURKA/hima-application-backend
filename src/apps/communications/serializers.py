@@ -12,7 +12,7 @@ from apps.communications.models import (
     LiveStreamVisibility,
     Message,
 )
-from apps.users.models import User
+from apps.users.models import AccountStatus, User
 from apps.users.serializers.social_serializer import DirectoryUserWithPhotoSerializer
 
 
@@ -90,9 +90,12 @@ class ConversationSerializer(serializers.ModelSerializer[Conversation]):
 
 class MessageSerializer(serializers.ModelSerializer[Message]):
     sender_id = serializers.UUIDField(read_only=True)
-    sender_name = serializers.CharField(
-        source="sender.full_name", read_only=True, allow_null=True
-    )
+    sender_name = serializers.SerializerMethodField()
+
+    def get_sender_name(self, message: Message) -> str | None:
+        if message.sender.account_status == AccountStatus.DELETED.value:
+            return "Deleted account"
+        return message.sender.full_name
 
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         model = Message

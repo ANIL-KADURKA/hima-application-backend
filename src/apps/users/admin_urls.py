@@ -1,5 +1,9 @@
 from django.urls import path
 
+from apps.users.views.account_deletion_view import (
+    AdminAccountDeletionListView,
+    AdminCompleteAccountDeletionView,
+)
 from apps.users.views.admin_interest_view import (
     AdminInterestCategoriesView,
     AdminInterestCategoryDetailView,
@@ -24,6 +28,16 @@ urlpatterns = [
         name="admin-interest-category-detail",
     ),
     path("users/", AdminUsersView.as_view(), name="admin-users"),
+    path(
+        "account-deletions/",
+        AdminAccountDeletionListView.as_view(),
+        name="admin-account-deletions",
+    ),
+    path(
+        "account-deletions/<uuid:user_id>/complete/",
+        AdminCompleteAccountDeletionView.as_view(),
+        name="admin-complete-account-deletion",
+    ),
     path(
         "users/<uuid:user_id>/interest-categories/",
         AdminUserInterestCategoriesView.as_view(),

@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.users.views.account_deletion_view import AccountDeletionView
 from apps.users.views.category_view import (
     InterestCategoriesView,
     InterestCategoryDetailView,
@@ -28,6 +29,7 @@ from apps.users.views.users_view import (
 )
 
 urlpatterns = [
+    path("me/deletion/", AccountDeletionView.as_view(), name="account-deletion"),
     path("me/", UserSelfView.as_view(), name="user-self"),
     path("me/onboarding/", UserOnboardingView.as_view(), name="user-onboarding"),
     path("me/portrait/", ProfilePortraitView.as_view(), name="profile-portrait"),
