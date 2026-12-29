@@ -116,7 +116,9 @@ class ContactBlockView(APIView):
             if data["delete_chat"]:
                 ConversationParticipant.objects.filter(
                     user=actor, conversation__in=direct_chats, is_active=True
-                ).update(chat_deleted_at=timezone.now(), unread_count=0)
+                ).update(
+                    chat_deleted_at=timezone.now(), unread_count=0, is_pinned=False
+                )
 
         return Response({"scope": rule.scope})
 

@@ -119,12 +119,17 @@ class InboxParticipantSerializer(serializers.ModelSerializer[ConversationPartici
         fields = ["user"]
 
 
+class ConversationPinSerializer(serializers.Serializer[dict[str, object]]):
+    is_pinned = serializers.BooleanField()
+
+
 class ConversationInboxSerializer(ConversationSerializer):
     participants = InboxParticipantSerializer(
         source="inbox_participants", many=True, read_only=True
     )
     last_message = serializers.SerializerMethodField()
     unread_count = serializers.IntegerField(read_only=True)
+    is_pinned = serializers.BooleanField(read_only=True)
 
     @extend_schema_field(MessageSerializer(allow_null=True))
     def get_last_message(self, conversation: Conversation) -> dict[str, object] | None:
@@ -141,6 +146,7 @@ class ConversationInboxSerializer(ConversationSerializer):
             "last_message",
             "last_message_at",
             "unread_count",
+            "is_pinned",
         ]
         read_only_fields = fields
 
