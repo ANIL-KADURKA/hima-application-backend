@@ -105,7 +105,13 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             conversation_id=OuterRef("pk"), user=user, is_active=True
         )
         other_participants = (
-            ConversationParticipant.objects.filter(is_active=True)
+            ConversationParticipant.objects.filter(
+                Q(is_active=True)
+                | Q(
+                    conversation__conversation_type=ConversationType.ONE_TO_ONE.value,
+                    user__account_status=AccountStatus.DELETED.value,
+                )
+            )
             .exclude(user=user)
             .select_related("user__profile")
             .order_by("joined_at", "pk")
@@ -228,6 +234,9 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
         fields: dict[str, object],
     ) -> Message:
         with transaction.atomic():
+            user = User.objects.select_for_update(no_key=True).get(pk=user.pk)
+            if not user.is_active:
+                raise PermissionDenied("This account is unavailable.")
             conversation = (
                 Conversation.objects.select_for_update()
                 .filter(
@@ -248,6 +257,10 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                     .values_list("user_id", flat=True)
                     .first()
                 )
+                if peer_id is None:
+                    raise PermissionDenied(
+                        "Messages are unavailable for this conversation."
+                    )
                 if peer_id is not None and is_contact_blocked(
                     user.pk, peer_id, "messages"
                 ):

@@ -17,6 +17,15 @@ class AccountStatus(models.TextChoices):
     DELETED = "deleted", "Deleted"
 
 
+class AccountDeletionReason(models.TextChoices):
+    NO_LONGER_USE = "no_longer_use", "I no longer use Kanya"
+    PRIVACY = "privacy", "Privacy concerns"
+    EXPERIENCE = "experience", "I had a bad experience"
+    TECHNICAL = "technical", "Technical issues"
+    OTHER = "other", "Other"
+    PREFER_NOT_TO_SAY = "prefer_not_to_say", "Prefer not to say"
+
+
 class User(TimestampedModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     full_name = models.CharField(max_length=150, null=True, blank=True)  # noqa: DJ001
@@ -46,6 +55,10 @@ class User(TimestampedModel):
         related_name="referrals",
     )
     deletion_requested_at = models.DateTimeField(null=True, blank=True)
+    deletion_reason = models.CharField(
+        max_length=24, choices=AccountDeletionReason.choices, blank=True, default=""
+    )
+    deletion_reason_details = models.TextField(max_length=500, blank=True, default="")
     deleted_at = models.DateTimeField(null=True, blank=True)
     last_login_at = models.DateTimeField(null=True, blank=True)
 

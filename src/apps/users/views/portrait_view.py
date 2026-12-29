@@ -268,6 +268,8 @@ class ProfilePortraitView(APIView):
         try:
             with transaction.atomic():
                 user = User.objects.select_for_update().get(pk=user.pk)
+                if not user.is_active:
+                    raise AuthenticationFailed("This account is unavailable.")
                 profile, _ = UserProfile.objects.select_for_update().get_or_create(
                     user=user, defaults={"display_name": user.full_name}
                 )

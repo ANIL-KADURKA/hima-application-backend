@@ -111,6 +111,8 @@ class UserOnboardingView(APIView):
         serializer = CompleteOnboardingSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = User.objects.select_for_update().get(pk=_authenticated_user(request).pk)
+        if not user.is_active:
+            raise AuthenticationFailed("This account is unavailable.")
         role_code = serializer.validated_data["role"]
         role = Role.objects.filter(code=role_code, is_active=True).first()
         if role is None:
