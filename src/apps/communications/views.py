@@ -6,14 +6,14 @@ from uuid import UUID
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework.exceptions import AuthenticationFailed, ValidationError
+from rest_framework.exceptions import AuthenticationFailed, NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.authentication.authentication import SessionTokenAuthentication
-from apps.communications.models import CallParticipant
+from apps.communications.models import CallParticipant, ConversationParticipant
 from apps.communications.serializers import (
     CallCreateSerializer,
     CallDetailsResponseSerializer,
@@ -24,6 +24,7 @@ from apps.communications.serializers import (
     CallStartResponseSerializer,
     ConversationCreateSerializer,
     ConversationInboxSerializer,
+    ConversationPinSerializer,
     ConversationReadSerializer,
     ConversationSerializer,
     LiveStreamCohostSerializer,
@@ -177,6 +178,31 @@ class ConversationMessagesView(APIView):
             message.pk,
         )
         return Response(MessageSerializer(message).data, status=201)
+
+
+class ConversationPinView(APIView):
+    authentication_classes = [SessionTokenAuthentication]
+    permission_classes = [IsAuthenticated, CanUseChat]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "communications"
+
+    @extend_schema(
+        summary="Pin or unpin a conversation for the current user",
+        request=ConversationPinSerializer,
+        responses={204: None},
+        tags=["communications"],
+    )
+    def put(self, request: Request, conversation_id: UUID) -> Response:
+        serializer = ConversationPinSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        updated = ConversationParticipant.objects.filter(
+            user=_authenticated_user(request),
+            conversation_id=conversation_id,
+            is_active=True,
+        ).update(is_pinned=serializer.validated_data["is_pinned"])
+        if not updated:
+            raise NotFound("Conversation not found.")
+        return Response(status=204)
 
 
 class ConversationReadView(APIView):

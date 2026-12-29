@@ -456,3 +456,46 @@ def test_call_availability_is_saved_and_applies_by_call_type() -> None:
 
     call = dao.create_call(caller, "video", receiver.pk, None)
     assert call.receiver == receiver
+
+
+@pytest.mark.django_db
+def test_conversation_pin_is_private_and_sorts_the_inbox_for_both_roles() -> None:
+    client = create_client_user("pin-client@example.com")
+    creator = User.create_user(email="pin-creator@example.com", full_name="Creator")
+    UserRole.objects.create(user=creator, role=Role.objects.get(code="CREATOR"))
+    outsider = create_client_user("pin-outsider@example.com")
+    thread = Conversation.objects.create(
+        conversation_type=ConversationType.ONE_TO_ONE, created_by=client
+    )
+    newer = Conversation.objects.create(
+        conversation_type=ConversationType.GROUP, created_by=client
+    )
+    for conversation in (thread, newer):
+        for user in (client, creator):
+            ConversationParticipant.objects.create(conversation=conversation, user=user)
+
+    root = "/api/v1/communications/conversations/"
+    path = f"{root}{thread.pk}/pin/"
+    api = APIClient()
+    authenticate_as(api, outsider)
+    assert api.put(path, {"is_pinned": True}, format="json").status_code == 404
+
+    for viewer, other in ((client, creator), (creator, client)):
+        authenticate_as(api, viewer)
+        assert api.put(path, {}, format="json").status_code == 400
+        for _ in range(2):
+            assert api.put(path, {"is_pinned": True}, format="json").status_code == 204
+        inbox = api.get(root).data
+        assert [item["id"] for item in inbox] == [str(thread.pk), str(newer.pk)]
+        assert inbox[0]["is_pinned"] is True
+
+        authenticate_as(api, other)
+        inbox = api.get(root).data
+        assert [item["id"] for item in inbox] == [str(newer.pk), str(thread.pk)]
+        assert inbox[1]["is_pinned"] is False
+
+        authenticate_as(api, viewer)
+        assert api.put(path, {"is_pinned": False}, format="json").status_code == 204
+        inbox = api.get(root).data
+        assert [item["id"] for item in inbox] == [str(newer.pk), str(thread.pk)]
+        assert inbox[1]["is_pinned"] is False

@@ -123,6 +123,7 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             )
             .annotate(
                 unread_count=Subquery(membership.values("unread_count")[:1]),
+                is_pinned=Subquery(membership.values("is_pinned")[:1]),
                 chat_deleted_at=Subquery(membership.values("chat_deleted_at")[:1]),
             )
             .filter(
@@ -137,7 +138,12 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                     to_attr="inbox_participants",
                 )
             )
-            .order_by(F("last_message_at").desc(nulls_last=True), "-created_at", "-pk")
+            .order_by(
+                "-is_pinned",
+                F("last_message_at").desc(nulls_last=True),
+                "-created_at",
+                "-pk",
+            )
         )
 
     def list_chat_contacts(self, user: User) -> QuerySet[User]:
