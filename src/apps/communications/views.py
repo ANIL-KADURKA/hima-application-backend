@@ -248,6 +248,7 @@ class ConversationReadView(APIView):
             _authenticated_user(request),
             conversation_id,
             UUID(str(serializer.validated_data["message_id"])),
+            delivered_only=serializer.validated_data["delivered_only"],
         )
         return Response(status=204)
 

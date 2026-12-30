@@ -44,6 +44,7 @@ class MessageCreateSerializer(serializers.Serializer[dict[str, object]]):
 
 
 class ConversationReadSerializer(serializers.Serializer[dict[str, object]]):
+    delivered_only = serializers.BooleanField(default=False)
     message_id = serializers.UUIDField()
 
 
@@ -89,6 +90,9 @@ class ConversationSerializer(serializers.ModelSerializer[Conversation]):
 
 
 class MessageSerializer(serializers.ModelSerializer[Message]):
+    receipt_status = serializers.ChoiceField(
+        choices=("sent", "delivered", "read"), read_only=True, default="sent"
+    )
     sender_id = serializers.UUIDField(read_only=True)
     sender_name = serializers.SerializerMethodField()
 
@@ -107,6 +111,7 @@ class MessageSerializer(serializers.ModelSerializer[Message]):
             "message_text",
             "metadata",
             "sent_at",
+            "receipt_status",
         ]
         read_only_fields = fields
 
@@ -147,7 +152,9 @@ class ConversationInboxSerializer(ConversationSerializer):
             or getattr(conversation, "visible_last_message_at", None) is None
         ):
             return None
-        return dict(MessageSerializer(message).data)
+        data = dict(MessageSerializer(message).data)
+        data["receipt_status"] = getattr(conversation, "last_receipt_status", "sent")
+        return data
 
     class Meta(ConversationSerializer.Meta):
         fields = [

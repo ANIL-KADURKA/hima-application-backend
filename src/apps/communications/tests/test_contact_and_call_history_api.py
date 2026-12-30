@@ -557,3 +557,62 @@ def test_conversation_history_actions_only_affect_the_acting_member(
     assert inbox[0]["last_message"]["id"] == str(after.pk)
     assert inbox[0]["unread_count"] == 1
     assert inbox[0]["is_pinned"] is (action == "clear")
+
+
+@pytest.mark.django_db
+def test_direct_message_receipts_progress_from_sent_to_delivered_to_read() -> None:
+    sender = create_client_user("receipt-sender@example.com")
+    recipient = create_client_user("receipt-recipient@example.com")
+    dao = DjangoCommunicationsDAO()
+    chat = dao.create_conversation(
+        sender, [recipient.pk], ConversationType.ONE_TO_ONE.value, None
+    )
+    first = dao.create_message(sender, chat.pk, {"message_text": "First"})
+    second = dao.create_message(sender, chat.pk, {"message_text": "Second"})
+
+    root = "/api/v1/communications/conversations/"
+    messages = f"{root}{chat.pk}/messages/"
+    read = f"{root}{chat.pk}/read/"
+    authenticated_sender = APIClient()
+    authenticated_recipient = APIClient()
+    authenticate_as(authenticated_sender, sender)
+    authenticate_as(authenticated_recipient, recipient)
+
+    def receipts() -> list[str]:
+        response = authenticated_sender.get(messages)
+        assert response.status_code == 200
+        statuses = [item["receipt_status"] for item in response.data]
+        inbox = authenticated_sender.get(root)
+        assert inbox.status_code == 200
+        assert inbox.data[0]["last_message"]["receipt_status"] == statuses[0]
+        return statuses
+
+    assert receipts() == ["sent", "sent"]
+    for message in (second, first):
+        assert (
+            authenticated_recipient.post(
+                read,
+                {"message_id": str(message.pk), "delivered_only": True},
+                format="json",
+            ).status_code
+            == 204
+        )
+    assert receipts() == ["delivered", "delivered"]
+    assert authenticated_recipient.get(root).data[0]["unread_count"] == 2
+
+    assert (
+        authenticated_recipient.post(
+            read, {"message_id": str(first.pk)}, format="json"
+        ).status_code
+        == 204
+    )
+    assert receipts() == ["delivered", "read"]
+    assert authenticated_recipient.get(root).data[0]["unread_count"] == 1
+    assert (
+        authenticated_recipient.post(
+            read, {"message_id": str(second.pk)}, format="json"
+        ).status_code
+        == 204
+    )
+    assert receipts() == ["read", "read"]
+    assert authenticated_recipient.get(root).data[0]["unread_count"] == 0

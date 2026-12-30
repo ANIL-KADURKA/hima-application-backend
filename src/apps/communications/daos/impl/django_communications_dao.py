@@ -10,6 +10,7 @@ from django.db.models import (
     Q,
     QuerySet,
     Subquery,
+    Value,
     When,
 )
 from django.utils import timezone
@@ -37,6 +38,44 @@ from apps.communications.models import (
     Message,
 )
 from apps.users.models import AccountStatus, User, UserPreferences
+
+
+def _message_receipt(user: User, message_prefix: str = "") -> Case:
+    sender = f"{message_prefix}sender"
+    sent_at = f"{message_prefix}sent_at"
+    message_id = f"{message_prefix}pk"
+
+    def through(marker: str) -> Q:
+        return Q(**{f"{sent_at}__lt": F(f"peer_{marker}_at")}) | Q(
+            **{
+                sent_at: F(f"peer_{marker}_at"),
+                f"{message_id}__lte": F(f"peer_{marker}_id"),
+            }
+        )
+
+    return Case(
+        When(Q(**{sender: user}) & through("read"), then=Value("read")),
+        When(Q(**{sender: user}) & through("delivered"), then=Value("delivered")),
+        default=Value("sent"),
+    )
+
+
+def _peer_receipt_annotations(
+    user: User, conversation_id: UUID | OuterRef
+) -> dict[str, Subquery]:
+    peer = ConversationParticipant.objects.filter(
+        Q(conversation_id=conversation_id),
+        is_active=True,
+        conversation__conversation_type=ConversationType.ONE_TO_ONE.value,
+    ).exclude(user=user)
+    return {
+        "peer_read_at": Subquery(peer.values("last_read_message__sent_at")[:1]),
+        "peer_read_id": Subquery(peer.values("last_read_message_id")[:1]),
+        "peer_delivered_at": Subquery(
+            peer.values("last_delivered_message__sent_at")[:1]
+        ),
+        "peer_delivered_id": Subquery(peer.values("last_delivered_message_id")[:1]),
+    }
 
 
 class DjangoCommunicationsDAO(CommunicationsDAO):
@@ -147,6 +186,8 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                     default=F("last_message_at"),
                 )
             )
+            .annotate(**_peer_receipt_annotations(user, OuterRef("pk")))
+            .annotate(last_receipt_status=_message_receipt(user, "last_message__"))
             .select_related("last_message__sender")
             .prefetch_related(
                 Prefetch(
@@ -229,10 +270,18 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             messages = messages.filter(sent_at__gt=membership.chat_cleared_at)
         if membership.chat_deleted_at is not None:
             messages = messages.filter(sent_at__gt=membership.chat_deleted_at)
+        messages = messages.annotate(
+            **_peer_receipt_annotations(user, conversation_id)
+        ).annotate(receipt_status=_message_receipt(user))
         return messages.select_related("sender").order_by("-sent_at", "-pk")[:100]
 
     def mark_conversation_read(
-        self, user: User, conversation_id: UUID, message_id: UUID
+        self,
+        user: User,
+        conversation_id: UUID,
+        message_id: UUID,
+        *,
+        delivered_only: bool = False,
     ) -> None:
         with transaction.atomic():
             # Serialize reads with sends so newer messages stay unread.
@@ -248,7 +297,7 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             if conversation is None:
                 raise NotFound("Conversation not found.")
             membership = ConversationParticipant.objects.select_related(
-                "last_read_message"
+                "last_read_message", "last_delivered_message"
             ).get(conversation=conversation, user=user, is_active=True)
             message = Message.objects.filter(
                 pk=message_id, conversation=conversation, deleted_at__isnull=True
@@ -260,6 +309,16 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                 for cutoff in (membership.chat_deleted_at, membership.chat_cleared_at)
             ):
                 return
+            if delivered_only:
+                previous_delivery = membership.last_delivered_message
+                if previous_delivery is None or (
+                    previous_delivery.sent_at,
+                    previous_delivery.pk,
+                ) < (message.sent_at, message.pk):
+                    membership.last_delivered_message = message
+                    membership.save(update_fields=["last_delivered_message"])
+                return
+
             previous = membership.last_read_message
             if previous is not None and (previous.sent_at, previous.pk) >= (
                 message.sent_at,
