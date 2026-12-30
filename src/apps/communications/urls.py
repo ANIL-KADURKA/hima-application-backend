@@ -20,6 +20,7 @@ from apps.communications.views import (
     CallsView,
     ChatContactsView,
     ChatTokenView,
+    ConversationHistoryView,
     ConversationMessagesView,
     ConversationPinView,
     ConversationReadView,
@@ -56,6 +57,11 @@ urlpatterns = [
         "conversations/<uuid:conversation_id>/pin/",
         ConversationPinView.as_view(),
         name="conversation-pin",
+    ),
+    path(
+        "conversations/<uuid:conversation_id>/history/",
+        ConversationHistoryView.as_view(),
+        name="conversation-history",
     ),
     path("calls/", CallsView.as_view(), name="calls"),
     path(

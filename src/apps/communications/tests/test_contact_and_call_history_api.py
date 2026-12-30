@@ -499,3 +499,61 @@ def test_conversation_pin_is_private_and_sorts_the_inbox_for_both_roles() -> Non
         inbox = api.get(root).data
         assert [item["id"] for item in inbox] == [str(newer.pk), str(thread.pk)]
         assert inbox[1]["is_pinned"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("actor_role", ["CLIENT", "CREATOR"])
+@pytest.mark.parametrize("action", ["clear", "delete"])
+def test_conversation_history_actions_only_affect_the_acting_member(
+    actor_role: str, action: str
+) -> None:
+    client = create_client_user("history-client@example.com")
+    creator = User.create_user(email="history-creator@example.com", full_name="Creator")
+    UserRole.objects.create(user=creator, role=Role.objects.get(code="CREATOR"))
+    low_id, high_id = sorted((client.pk, creator.pk))
+    friendship = Friendship.objects.create(user_low_id=low_id, user_high_id=high_id)
+    actor, peer = (client, creator) if actor_role == "CLIENT" else (creator, client)
+    dao = DjangoCommunicationsDAO()
+    conversation = dao.create_conversation(
+        actor, [peer.pk], ConversationType.ONE_TO_ONE.value, None
+    )
+    before = dao.create_message(peer, conversation.pk, {"message_text": "Before"})
+    root = "/api/v1/communications/conversations/"
+    history_path = f"{root}{conversation.pk}/history/"
+    messages_path = f"{root}{conversation.pk}/messages/"
+    api = APIClient()
+    outsider = create_client_user("history-outsider@example.com")
+    authenticate_as(api, outsider)
+    assert api.post(history_path, {"action": action}, format="json").status_code == 404
+    authenticate_as(api, actor)
+    assert (
+        api.put(
+            f"{root}{conversation.pk}/pin/", {"is_pinned": True}, format="json"
+        ).status_code
+        == 204
+    )
+    assert api.post(history_path, {"action": action}, format="json").status_code == 204
+    assert api.get(messages_path).data == []
+    inbox = api.get(root).data
+    if action == "delete":
+        assert inbox == []
+    else:
+        assert len(inbox) == 1
+        assert inbox[0]["last_message"] is None
+        assert inbox[0]["last_message_at"] is None
+        assert inbox[0]["unread_count"] == 0
+        assert inbox[0]["is_pinned"] is True
+
+    authenticate_as(api, peer)
+    assert [item["id"] for item in api.get(messages_path).data] == [str(before.pk)]
+    assert api.get(root).data[0]["last_message"]["id"] == str(before.pk)
+    assert Friendship.objects.filter(pk=friendship.pk).exists()
+
+    after = dao.create_message(peer, conversation.pk, {"message_text": "After"})
+    authenticate_as(api, actor)
+    assert [item["id"] for item in api.get(messages_path).data] == [str(after.pk)]
+    inbox = api.get(root).data
+    assert len(inbox) == 1
+    assert inbox[0]["last_message"]["id"] == str(after.pk)
+    assert inbox[0]["unread_count"] == 1
+    assert inbox[0]["is_pinned"] is (action == "clear")

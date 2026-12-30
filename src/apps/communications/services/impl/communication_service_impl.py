@@ -61,6 +61,11 @@ class CommunicationsService:
     def list_chat_contacts(self, user: User) -> QuerySet[User]:
         return self._dao.list_chat_contacts(user)
 
+    def clear_conversation_history(
+        self, user: User, conversation_id: UUID, *, delete: bool
+    ) -> None:
+        self._dao.clear_conversation_history(user, conversation_id, delete=delete)
+
     def list_messages(self, user: User, conversation_id: UUID) -> QuerySet[Message]:
         return self._dao.list_messages(user, conversation_id)
 

@@ -23,6 +23,7 @@ from apps.communications.serializers import (
     CallSessionSerializer,
     CallStartResponseSerializer,
     ConversationCreateSerializer,
+    ConversationHistorySerializer,
     ConversationInboxSerializer,
     ConversationPinSerializer,
     ConversationReadSerializer,
@@ -202,6 +203,29 @@ class ConversationPinView(APIView):
         ).update(is_pinned=serializer.validated_data["is_pinned"])
         if not updated:
             raise NotFound("Conversation not found.")
+        return Response(status=204)
+
+
+class ConversationHistoryView(APIView):
+    authentication_classes = [SessionTokenAuthentication]
+    permission_classes = [IsAuthenticated, CanUseChat]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "communications"
+
+    @extend_schema(
+        summary="Clear or delete conversation history for the current user",
+        request=ConversationHistorySerializer,
+        responses={204: None},
+        tags=["communications"],
+    )
+    def post(self, request: Request, conversation_id: UUID) -> Response:
+        serializer = ConversationHistorySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        CommunicationsService().clear_conversation_history(
+            _authenticated_user(request),
+            conversation_id,
+            delete=serializer.validated_data["action"] == "delete",
+        )
         return Response(status=204)
 
 
