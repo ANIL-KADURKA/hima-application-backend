@@ -123,18 +123,29 @@ class ConversationPinSerializer(serializers.Serializer[dict[str, object]]):
     is_pinned = serializers.BooleanField()
 
 
+class ConversationHistorySerializer(serializers.Serializer[dict[str, object]]):
+    action = serializers.ChoiceField(choices=("clear", "delete"))
+
+
 class ConversationInboxSerializer(ConversationSerializer):
     participants = InboxParticipantSerializer(
         source="inbox_participants", many=True, read_only=True
     )
     last_message = serializers.SerializerMethodField()
+    last_message_at = serializers.DateTimeField(
+        source="visible_last_message_at", read_only=True, allow_null=True
+    )
     unread_count = serializers.IntegerField(read_only=True)
     is_pinned = serializers.BooleanField(read_only=True)
 
     @extend_schema_field(MessageSerializer(allow_null=True))
     def get_last_message(self, conversation: Conversation) -> dict[str, object] | None:
         message = conversation.last_message
-        if message is None or message.deleted_at is not None:
+        if (
+            message is None
+            or message.deleted_at is not None
+            or getattr(conversation, "visible_last_message_at", None) is None
+        ):
             return None
         return dict(MessageSerializer(message).data)
 

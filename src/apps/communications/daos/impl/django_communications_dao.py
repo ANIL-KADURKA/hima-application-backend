@@ -1,7 +1,17 @@
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
-from django.db.models import F, Max, OuterRef, Prefetch, Q, QuerySet, Subquery
+from django.db.models import (
+    Case,
+    F,
+    Max,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+    When,
+)
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -125,10 +135,17 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                 unread_count=Subquery(membership.values("unread_count")[:1]),
                 is_pinned=Subquery(membership.values("is_pinned")[:1]),
                 chat_deleted_at=Subquery(membership.values("chat_deleted_at")[:1]),
+                chat_cleared_at=Subquery(membership.values("chat_cleared_at")[:1]),
             )
             .filter(
                 Q(chat_deleted_at__isnull=True)
                 | Q(last_message_at__gt=F("chat_deleted_at"))
+            )
+            .annotate(
+                visible_last_message_at=Case(
+                    When(last_message_at__lte=F("chat_cleared_at"), then=None),
+                    default=F("last_message_at"),
+                )
             )
             .select_related("last_message__sender")
             .prefetch_related(
@@ -170,6 +187,35 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             .order_by("full_name", "user_name")
         )
 
+    def clear_conversation_history(
+        self, user: User, conversation_id: UUID, *, delete: bool
+    ) -> None:
+        with transaction.atomic():
+            conversation = (
+                Conversation.objects.select_for_update(of=("self",))
+                .filter(
+                    pk=conversation_id,
+                    participants__user=user,
+                    participants__is_active=True,
+                )
+                .first()
+            )
+            if conversation is None:
+                raise NotFound("Conversation not found.")
+
+            membership = ConversationParticipant.objects.get(
+                conversation=conversation, user=user, is_active=True
+            )
+            cutoff = timezone.now()
+            membership.chat_cleared_at = cutoff
+            membership.unread_count = 0
+            fields = ["chat_cleared_at", "unread_count"]
+            if delete:
+                membership.chat_deleted_at = cutoff
+                membership.is_pinned = False
+                fields += ["chat_deleted_at", "is_pinned"]
+            membership.save(update_fields=fields)
+
     def list_messages(self, user: User, conversation_id: UUID) -> QuerySet[Message]:
         membership = ConversationParticipant.objects.filter(
             conversation_id=conversation_id, user=user, is_active=True
@@ -179,6 +225,8 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
         messages = Message.objects.filter(
             conversation_id=conversation_id, deleted_at__isnull=True
         )
+        if membership.chat_cleared_at is not None:
+            messages = messages.filter(sent_at__gt=membership.chat_cleared_at)
         if membership.chat_deleted_at is not None:
             messages = messages.filter(sent_at__gt=membership.chat_deleted_at)
         return messages.select_related("sender").order_by("-sent_at", "-pk")[:100]
@@ -207,9 +255,9 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             ).first()
             if message is None:
                 raise NotFound("Message not found.")
-            if (
-                membership.chat_deleted_at is not None
-                and message.sent_at <= membership.chat_deleted_at
+            if any(
+                cutoff is not None and message.sent_at <= cutoff
+                for cutoff in (membership.chat_deleted_at, membership.chat_cleared_at)
             ):
                 return
             previous = membership.last_read_message

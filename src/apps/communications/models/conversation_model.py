@@ -62,6 +62,7 @@ class ConversationParticipant(models.Model):
         blank=True,
     )
     unread_count = models.PositiveIntegerField(default=0)
+    chat_cleared_at = models.DateTimeField(null=True, blank=True)
     chat_deleted_at = models.DateTimeField(null=True, blank=True)
     is_muted = models.BooleanField(default=False)
     is_pinned = models.BooleanField(default=False)

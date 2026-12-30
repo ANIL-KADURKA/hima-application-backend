@@ -26,6 +26,10 @@ class CommunicationsDAO(Protocol):
 
     def list_chat_contacts(self, user: User) -> QuerySet[User]: ...
 
+    def clear_conversation_history(
+        self, user: User, conversation_id: UUID, *, delete: bool
+    ) -> None: ...
+
     def list_messages(self, user: User, conversation_id: UUID) -> QuerySet[Message]: ...
 
     def mark_conversation_read(
