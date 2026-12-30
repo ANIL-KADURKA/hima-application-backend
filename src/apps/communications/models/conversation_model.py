@@ -61,6 +61,13 @@ class ConversationParticipant(models.Model):
         null=True,
         blank=True,
     )
+    last_delivered_message = models.ForeignKey(
+        "communications.Message",
+        on_delete=models.SET_NULL,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
     unread_count = models.PositiveIntegerField(default=0)
     chat_cleared_at = models.DateTimeField(null=True, blank=True)
     chat_deleted_at = models.DateTimeField(null=True, blank=True)
