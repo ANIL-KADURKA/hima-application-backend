@@ -5,6 +5,7 @@ from apps.payments.cashfree_views import (
     CashfreeVerifyOrderView,
     CashfreeWebhookView,
 )
+from apps.payments.referral_views import AdminReferralRulesView, ReferralSummaryView
 from apps.payments.views import (
     AdminCoinPackageDetailView,
     AdminCoinPackagesView,
@@ -22,6 +23,12 @@ from apps.payments.views import (
 )
 
 urlpatterns = [
+    path(
+        "admin/referrals/",
+        AdminReferralRulesView.as_view(),
+        name="admin-referral-rules",
+    ),
+    path("referrals/", ReferralSummaryView.as_view(), name="referral-summary"),
     path(
         "admin/coin-packages/",
         AdminCoinPackagesView.as_view(),

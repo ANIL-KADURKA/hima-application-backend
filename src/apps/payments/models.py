@@ -340,3 +340,80 @@ class CreatorEarningsTransaction(models.Model):
 
     def __str__(self) -> str:
         return self.description
+
+
+class ReferralMilestone(models.TextChoices):
+    SIGNUP = "signup", "Verified account creation"
+    ONBOARDING = "onboarding", "Complete onboarding"
+    CALLS = "calls", "Complete calls"
+    PURCHASE = "purchase", "Complete a coin purchase"
+
+
+class ReferralAudienceRule(models.Model):
+    role = models.CharField(max_length=7)
+    invitee_role = models.CharField(max_length=7)
+    enabled = models.BooleanField(default=False)
+    reward_amount = models.PositiveIntegerField(default=0)
+    milestone = models.CharField(
+        max_length=12,
+        choices=ReferralMilestone.choices,
+        default=ReferralMilestone.SIGNUP,
+    )
+    required_calls = models.PositiveSmallIntegerField(default=1)
+    minimum_call_seconds = models.PositiveIntegerField(default=60)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["role", "invitee_role"], name="unique_referral_audience"
+            ),
+            models.CheckConstraint(
+                condition=~Q(invitee_role="CREATOR", milestone="purchase"),
+                name="referral_creator_no_coin_purchase",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.role} to {self.invitee_role}"
+
+
+class ReferralReward(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    inviter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="referral_rewards",
+    )
+    invitee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="received_referral_rewards",
+    )
+    role = models.CharField(max_length=7)
+    invitee_role = models.CharField(max_length=7, blank=True, default="")
+    reward_amount = models.PositiveIntegerField()
+    milestone = models.CharField(max_length=12, choices=ReferralMilestone.choices)
+    required_calls = models.PositiveSmallIntegerField()
+    minimum_call_seconds = models.PositiveIntegerField()
+    progress = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    activated_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["inviter", "role", "-created_at"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["invitee", "invitee_role"], name="unique_referral_offer"
+            ),
+            models.UniqueConstraint(
+                fields=["invitee"],
+                condition=Q(activated_at__isnull=False),
+                name="unique_active_invitee_reward",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return str(self.pk)

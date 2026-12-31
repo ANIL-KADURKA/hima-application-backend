@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.authentication.authentication import SessionTokenAuthentication
 from apps.core.serializers import ErrorResponseSerializer
+from apps.payments.referrals import activate_referral
 from apps.users.daos.impl.django_users_dao import DjangoUsersDAO
 from apps.users.models import Role, SystemRoleCode, User, UserProfile, UserRole
 from apps.users.serializers.preferences_serializer import UserPreferencesSerializer
@@ -141,6 +142,7 @@ class UserOnboardingView(APIView):
         UserRole.objects.get_or_create(user=user, role=role)
         user.onboarding_complete = True
         user.save(update_fields=["onboarding_complete", "updated_at"])
+        activate_referral(user, role_code)
         return Response(UserSelfSerializer(user).data)
 
 

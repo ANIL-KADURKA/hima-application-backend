@@ -14,10 +14,12 @@ from apps.payments.models import (
     PaymentOrder,
     PaymentOrderStatus,
     PurchaseStatus,
+    ReferralMilestone,
     Wallet,
     WalletTransaction,
     WalletTransactionType,
 )
+from apps.payments.referrals import settle_referrals
 from apps.users.models import User
 
 
@@ -171,6 +173,7 @@ def fulfil_paid_order(
         provider_reference=confirmation.provider_payment_id,
         updated_at=timezone.now(),
     )
+    settle_referrals([user.pk], ReferralMilestone.PURCHASE)
     return order
 
 

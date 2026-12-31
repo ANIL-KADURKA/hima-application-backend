@@ -30,6 +30,7 @@ from apps.communications.models import (
     ProviderEventStatus,
 )
 from apps.communications.services.errors import CommunicationProviderUnavailable
+from apps.payments.referrals import settle_call_referrals
 
 
 def _is_json_object(value: object) -> TypeGuard[dict[str, object]]:
@@ -438,6 +439,7 @@ class DailyWebhookService:
             call_session=call,
             event_type="daily_meeting_ended",
         )
+        settle_call_referrals(call)
 
     @staticmethod
     def _refresh_viewer_count(stream: LiveStreamSession) -> None:

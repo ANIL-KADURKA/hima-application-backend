@@ -152,6 +152,8 @@ CASHFREE_ENV = os.getenv("CASHFREE_ENV", "sandbox").strip().lower()
 CASHFREE_APP_ID = os.getenv("CASHFREE_APP_ID", "").strip()
 CASHFREE_SECRET_KEY = os.getenv("CASHFREE_SECRET_KEY", "").strip()
 CASHFREE_API_VERSION = os.getenv("CASHFREE_API_VERSION", "2025-01-01").strip()
+REFERRAL_SHARE_URL = os.getenv("REFERRAL_SHARE_URL", "").strip()
+
 CASHFREE_RETURN_URL = os.getenv("CASHFREE_RETURN_URL", "").strip()
 CASHFREE_WEBHOOK_URL = os.getenv("CASHFREE_WEBHOOK_URL", "").strip()
 CASHFREE_HTTP_TIMEOUT_SECONDS = float(os.getenv("CASHFREE_HTTP_TIMEOUT_SECONDS", "10"))
