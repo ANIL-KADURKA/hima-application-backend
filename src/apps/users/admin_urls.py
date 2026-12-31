@@ -15,8 +15,25 @@ from apps.users.views.admin_view import (
     AdminUserStatusView,
     AdminUsersView,
 )
+from apps.users.views.moderation_view import AdminReportReviewView, AdminReportsView
+from apps.users.views.support_view import (
+    AdminSupportTicketsView,
+    AdminSupportTicketView,
+)
 
 urlpatterns = [
+    path("reports/", AdminReportsView.as_view(), name="admin-reports"),
+    path(
+        "reports/<uuid:report_id>/review/",
+        AdminReportReviewView.as_view(),
+        name="admin-report-review",
+    ),
+    path("support/", AdminSupportTicketsView.as_view(), name="admin-support-tickets"),
+    path(
+        "support/<uuid:ticket_id>/",
+        AdminSupportTicketView.as_view(),
+        name="admin-support-ticket",
+    ),
     path(
         "interest-categories/",
         AdminInterestCategoriesView.as_view(),

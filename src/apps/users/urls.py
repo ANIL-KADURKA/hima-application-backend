@@ -6,6 +6,7 @@ from apps.users.views.category_view import (
     InterestCategoryDetailView,
     MyInterestCategoriesView,
 )
+from apps.users.views.moderation_view import MyWarningsView, ReportView
 from apps.users.views.portrait_view import ProfilePortraitView
 from apps.users.views.social_view import (
     ClientsView,
@@ -21,6 +22,7 @@ from apps.users.views.social_view import (
     PublicUserProfileView,
     RecentCreatorsView,
 )
+from apps.users.views.support_view import SupportTicketsView, SupportTicketView
 from apps.users.views.users_view import (
     UserOnboardingView,
     UserPreferencesView,
@@ -29,6 +31,14 @@ from apps.users.views.users_view import (
 )
 
 urlpatterns = [
+    path("reports/", ReportView.as_view(), name="submit-report"),
+    path("me/warnings/", MyWarningsView.as_view(), name="my-warnings"),
+    path("me/support/", SupportTicketsView.as_view(), name="my-support-tickets"),
+    path(
+        "me/support/<uuid:ticket_id>/",
+        SupportTicketView.as_view(),
+        name="my-support-ticket",
+    ),
     path("me/deletion/", AccountDeletionView.as_view(), name="account-deletion"),
     path("me/", UserSelfView.as_view(), name="user-self"),
     path("me/onboarding/", UserOnboardingView.as_view(), name="user-onboarding"),

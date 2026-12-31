@@ -165,6 +165,8 @@ REST_FRAMEWORK: dict[str, object] = {
     "EXCEPTION_HANDLER": "apps.core.exception_handler.api_exception_handler",
     "DEFAULT_THROTTLE_RATES": {
         "communications": "60/min",
+        "moderation_reports": "20/hour",
+        "support_requests": "120/min",
         "admin_password_sign_in": "60/min",  # nosec B105
         "profile_portrait_read": "120/min",  # nosec B105
         "profile_portrait_write": "20/hour",  # nosec B105
