@@ -1,3 +1,6 @@
+from apps.users.models import User
+
+
 class InvalidProviderToken(Exception):
     """Raised when an external identity token is invalid or expired."""
 
@@ -24,3 +27,9 @@ class InvalidReferralCode(Exception):
 
 class RefreshTokenRejected(Exception):
     """Raised when a refresh token is invalid, expired, or revoked."""
+
+
+class SuspendedAccount(AccountUnavailable):
+    def __init__(self, user: User) -> None:
+        super().__init__("This account is unavailable. Please contact support.")
+        self.user = user

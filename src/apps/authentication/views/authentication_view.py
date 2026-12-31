@@ -52,6 +52,7 @@ from apps.authentication.services.errors import (
     InvalidReferralCode,
     ProviderNotConfigured,
     RefreshTokenRejected,
+    SuspendedAccount,
 )
 from apps.authentication.services.impl.authentication_service_impl import (
     AuthenticationServiceImpl,
@@ -62,6 +63,7 @@ from apps.authentication.services.impl.firebase_identity_verifier_impl import (
 from apps.authentication.services.impl.google_identity_verifier_impl import (
     GoogleIdentityTokenVerifierImpl,
 )
+from apps.authentication.support_authentication import issue_support_token
 from apps.authentication.utils.admin_throttle import admin_sign_in_retry_after
 from apps.core.serializers import ErrorResponseSerializer
 from apps.users.models import User
@@ -334,6 +336,18 @@ class ProviderSignInView(APIView):
                 type(error).__name__,
             )
             raise InvalidProviderTokenAPIException(str(error)) from error
+        except SuspendedAccount as error:
+            return Response(
+                {
+                    "error": {
+                        "code": "account_suspended",
+                        "message": str(error),
+                        "details": {"support_token": issue_support_token(error.user)},
+                    }
+                },
+                status=403,
+                headers={"Cache-Control": "no-store"},
+            )
         except AccountUnavailable as error:
             logger.info(
                 "Authentication service failed operation=sign_in provider=%s error=%s",

@@ -27,6 +27,7 @@ from apps.authentication.services.errors import (
     AccountUnavailable,
     IdentityLinkConflict,
     InvalidReferralCode,
+    SuspendedAccount,
 )
 from apps.payments.referrals import record_referral
 from apps.users.models import (
@@ -305,6 +306,8 @@ class DjangoAuthenticationDAO:
 
     @staticmethod
     def _require_active_user(user: User) -> None:
+        if user.account_status == AccountStatus.SUSPENDED:
+            raise SuspendedAccount(user)
         if not user.is_active:
             raise AccountUnavailable("This KANYA account is not active.")
 
