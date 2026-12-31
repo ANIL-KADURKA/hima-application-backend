@@ -28,6 +28,7 @@ from apps.authentication.services.errors import (
     IdentityLinkConflict,
     InvalidReferralCode,
 )
+from apps.payments.referrals import record_referral
 from apps.users.models import (
     AccountStatus,
     Role,
@@ -74,6 +75,7 @@ class DjangoAuthenticationDAO:
                 )
 
             matched_user = email_user or phone_user
+            referring_user = None
             if matched_user is None:
                 referring_user = self._find_referring_user(referral_code)
                 resolved_user = User.create_user(
@@ -99,6 +101,8 @@ class DjangoAuthenticationDAO:
                 is_verified=True,
             )
             self._ensure_user_defaults(resolved_user, identity)
+            if referring_user is not None:
+                record_referral(resolved_user, referring_user)
             return resolved_user
 
     @staticmethod
@@ -107,7 +111,7 @@ class DjangoAuthenticationDAO:
             return None
 
         referring_user = User.objects.filter(
-            referral_code__iexact=referral_code
+            referral_code__iexact=referral_code, account_status="active"
         ).first()
         if referring_user is None:
             raise InvalidReferralCode("The referral code is invalid.")

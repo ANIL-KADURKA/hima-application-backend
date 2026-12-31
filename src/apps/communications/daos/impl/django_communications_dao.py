@@ -37,6 +37,7 @@ from apps.communications.models import (
     LiveStreamVisibility,
     Message,
 )
+from apps.payments.referrals import settle_call_referrals
 from apps.users.models import AccountStatus, User, UserPreferences
 
 
@@ -726,6 +727,7 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
             CallEvent.objects.create(
                 call_session=call, user=user, event_type="session_ended"
             )
+            settle_call_referrals(call)
             return call
 
     def leave_call(self, user: User, call: CallSession) -> CallSession:
@@ -784,6 +786,7 @@ class DjangoCommunicationsDAO(CommunicationsDAO):
                 user=user,
                 event_type="session_ended",
             )
+            settle_call_referrals(call)
             return call
 
     def create_live_stream(
